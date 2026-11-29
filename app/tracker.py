@@ -7,9 +7,10 @@ Abschuss automatisch in den passenden Grind ein. Nur Python-Standardbibliothek.
 Start:  python tracker.py      (oder "Tracker starten.bat")
 UI:     http://127.0.0.1:8765
 """
-import json, os, struct, sys, threading, time, uuid, zlib, shutil, subprocess, webbrowser
+import base64, json, math, os, struct, sys, threading, time, uuid, zlib, shutil, subprocess, webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
+from urllib.parse import urlparse, parse_qs
 
 PORT = int(os.environ.get("COTW_TRACKER_PORT", 8765))
 APP_DIR = Path(__file__).resolve().parent
@@ -96,8 +97,8 @@ PRIM = {0x0CA2821D: ("B", 1), 0x580D0A62: ("b", 1), 0x86D152BD: ("H", 2), 0xD13F
         0x7515A207: ("f", 4), 0xC609F663: ("d", 8)}
 
 
-def read_adf(path: Path):
-    raw = path.read_bytes()
+def read_adf(path):
+    raw = path if isinstance(path, (bytes, bytearray)) else path.read_bytes()
     d = zlib.decompress(raw[32:]) if raw[:4] == b"SAVE" else raw
     a = d[d.find(b" FDA"):]
     (_m, _v, inst_n, inst_off, td_n, td_off, _shn, _sho, nt_n, nt_off, _tot) = struct.unpack_from("<11I", a, 0)
@@ -216,6 +217,9 @@ class Store:
 
 
 store = Store()
+sys.path.insert(0, str(APP_DIR))
+import mapimg  # noqa: E402
+mapimg.hashlittle, mapimg.read_adf = hashlittle, read_adf
 status = {"saveDir": None, "lastRead": None, "lastError": None, "reserveIdx": None, "watching": False}
 
 
@@ -362,6 +366,35 @@ def watch_world_files(save_dir: Path, sigs: dict):
             store.rev += 1
         except Exception as ex:
             status["lastError"] = f"{name}: {type(ex).__name__}: {ex}"
+
+
+SPAWN_MAPS = json.loads((APP_DIR / "spawnmaps.json").read_text(encoding="utf-8"))
+_habitat_cache = {}
+
+
+def habitat(idx, animal):
+    path = SPAWN_MAPS.get(str(idx), {}).get(animal)
+    if not path:
+        return None
+    if path not in _habitat_cache:
+        try:
+            _habitat_cache[path] = mapimg.read_habitat(path)
+        except Exception as ex:
+            status["lastError"] = f"Lebensraum: {ex}"
+            _habitat_cache[path] = None
+    return _habitat_cache[path]
+
+
+def reserve_quad(idx, zones):
+    """Ursprung des 16-km-Quadranten, den die Reservatskarte zeigt."""
+    if zones:
+        return [math.floor(min(z["x"] for z in zones) / 16384) * 16384,
+                math.floor(min(z["z"] for z in zones) / 16384) * 16384]
+    for animal in SPAWN_MAPS.get(str(idx), {}):
+        hb = habitat(idx, animal)
+        if hb:
+            return [math.floor(hb["x0"] / 16384) * 16384, math.floor(hb["z0"] / 16384) * 16384]
+    return None
 
 
 def entry_key(e):
@@ -632,19 +665,39 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.dumps({"rev": store.rev, "db": store.db, "status": st, "species": SPECIES,
                                    "furs": {str(h): v["name"] for h, v in FUR_BY_HASH.items()},
                                    "populations": sorted(pop_cache.values(), key=lambda s: s["name"]),
+                                   "mapReserves": {k: RESERVES.get(int(k), f"Reservat {k}") for k in SPAWN_MAPS},
                                    "zoneReserves": {str(k): {"name": RESERVES.get(k, f"Reservat {k}"), "count": len(v)}
                                                     for k, v in zone_cache.items() if v}},
                                   ensure_ascii=False)
             return self._send(200, body)
+        q = parse_qs(urlparse(self.path).query)
+        try:
+            idx = int((q.get("reserve") or ["-1"])[0])
+        except ValueError:
+            idx = -1
         if self.path.startswith("/api/zones"):
-            try:
-                idx = int(self.path.partition("reserve=")[2] or -1)
-            except ValueError:
-                idx = -1
             with store.lock:
-                body = json.dumps({"reserve": idx, "zones": zone_cache.get(idx, []),
-                                   "population": pop_cache.get(idx)}, ensure_ascii=False)
-            return self._send(200, body)
+                zones = zone_cache.get(idx, [])
+                body = {"reserve": idx, "zones": zones, "population": pop_cache.get(idx),
+                        "habitatSpecies": sorted(SPAWN_MAPS.get(str(idx), {})), "quad": reserve_quad(idx, zones)}
+            return self._send(200, json.dumps(body, ensure_ascii=False))
+        if self.path.startswith("/api/map.png"):
+            try:
+                png = mapimg.extract_map(idx, DATA_DIR / "maps")
+            except Exception as ex:
+                png = None
+                status["lastError"] = f"Karte: {ex}"
+            if png:
+                return self._send(200, png.read_bytes(), "image/png")
+            return self._send(404, '{"error":"keine Karte"}')
+        if self.path.startswith("/api/habitat"):
+            animal = (q.get("animal") or [""])[0]
+            hb = habitat(idx, animal)
+            if not hb:
+                return self._send(404, '{"error":"kein Lebensraum"}')
+            out = {k: v for k, v in hb.items() if k != "layers"}
+            out["layers"] = {k: base64.b64encode(struct.pack(f"<{len(v)}I", *v)).decode() for k, v in hb["layers"].items()}
+            return self._send(200, json.dumps(out))
         if self.path == "/api/status":
             return self._send(200, json.dumps(status))
         self._send(404, '{"error":"not found"}')

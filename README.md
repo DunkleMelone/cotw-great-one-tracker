@@ -18,7 +18,11 @@ Das Konsolenfenster muss offen bleiben, solange getrackt wird.
 - **Grinds** pro Art und Reservat, mehrere gleichzeitig. Dazu Statistik (Ø Kills pro Great One, bester Grind), Verlauf und JSON-Backup.
 - **Fellerkennung:** 214 Fellvarianten aus den Spieldaten, darunter 75 Great-One-Fabelfelle. Ein Great One wird auch am Fabelfell erkannt. Rare-Felle werden automatisch markiert.
 - **Great-One-Spawn-Benachrichtigung:** Der Tracker liest die Tierpopulationen (`animal_population_N`). Taucht dort ein Great One auf, gibt es eine Windows-Benachrichtigung mit Ton.
-- **Karte & Reservate:** Übersicht der Great-One-Arten pro Reservat (Anzahl, lebende Diamanten, Top-Punkte, Great Ones). Dazu eine Karte deiner entdeckten Bedürfniszonen (Trinken, Fressen, Ruhen) mit Zeiten, Uhrzeit-Filter und Hervorhebung der Zonen einer Great-One-Herde.
+- **Karte & Reservate:** Übersicht der Great-One-Arten pro Reservat (Anzahl, lebende Diamanten, Top-Punkte, Great Ones). Dazu die echte Reservatskarte mit:
+  - **Lebensraum pro Art** und den Bereichen zum Fressen, Trinken und Ruhen (aus den Spawn-Maps des Spiels, für alle 19 Reservate),
+  - deinen **entdeckten Bedürfniszonen** mit Uhrzeiten und Uhrzeit-Filter,
+  - Hervorhebung der Zonen einer Great-One-Herde.
+  Kartenbild und Lebensräume liest der Tracker beim ersten Aufruf aus der lokalen Spielinstallation (`archives_win64`) und speichert sie unter `daten/maps`. Spieldateien werden nicht verändert und nicht ins Repository übernommen.
 - **Unbekannte Arten** (z. B. aus neuen DLCs) kann man einmal benennen.
 
 ## Grenzen
@@ -26,7 +30,7 @@ Das Konsolenfenster muss offen bleiben, solange getrackt wird.
 - Nicht aufgebrochene Kills stehen nicht im Spielstand und müssen per Button gezählt werden.
 - Das Geschlecht wird im Jagdlog nicht gespeichert.
 - Die Population schreibt das Spiel nicht live, sondern z. B. beim Verlassen des Reservats, beim Schnellreisen oder beim Beenden. Ein Spawn wird erst dann gemeldet.
-- Die Karte zeigt nur Zonen, die du im Spiel schon entdeckt hast. Ein Hintergrundbild der Reservatskarte gibt es nicht, nur ein 1-km-Raster.
+- Genaue Zonen mit Uhrzeiten gibt es nur für Zonen, die du im Spiel schon entdeckt hast. Für den Rest zeigt die Karte die Bereiche, in denen Zonen möglich sind.
 
 ## Technik
 
