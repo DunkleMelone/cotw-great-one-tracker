@@ -19,11 +19,10 @@ UI_FILE = APP_DIR / "ui.html"
 SPECIES = json.loads((APP_DIR / "species.json").read_text(encoding="utf-8"))
 POLL_SECONDS = 2.0
 
-# Reservat-Index -> Name (Index der Dateien adf_fog_of_war_data_faster_N / found_icons_N)
-RESERVES = {0: "Hirschfelden", 1: "Layton Lake District", 2: "Medved-Taiga", 3: "Vurhonga Savanna",
-            4: "Parque Fernando", 6: "Yukon Valley", 8: "Cuatro Colinas", 9: "Silver Ridge Peaks",
-            10: "Te Awaroa", 11: "Rancho del Arroyo", 12: "Mississippi Acres", 13: "Revontuli Coast",
-            14: "New England Mountains", 16: "Emerald Coast"}
+# Reservat-Index (Dateien *_N im Spielstand) -> Name und Reihenfolge der Arten in animal_population_N
+RESERVE_DATA = {int(k): v for k, v in json.loads((APP_DIR / "reserves.json").read_text(encoding="utf-8")).items()}
+RESERVES = {k: v["name"] for k, v in RESERVE_DATA.items()}
+NEED_TYPES = {1: "feed", 2: "drink", 3: "rest"}
 MEDALS = {0: "diamond", 1: "gold", 2: "silver", 3: "bronze", 4: "none"}
 
 
@@ -70,6 +69,11 @@ SPECIES_BY_HASH = {}
 for _k in SPECIES:
     SPECIES_BY_HASH[hashlittle(f"animal_{_k.replace('_', '')}_name".encode())] = _k
     SPECIES_BY_HASH[hashlittle(_k.encode())] = _k
+# Spielinterne Langnamen, die von den Kurz-Schlüsseln abweichen
+for _long, _k in {"european_bison": "eu_bison", "european_rabbit": "eu_rabbit", "european_hare": "eu_hare",
+                  "pronghorn": "prong_horn"}.items():
+    if _k in SPECIES:
+        SPECIES_BY_HASH[hashlittle(f"animal_{_long.replace('_', '')}_name".encode())] = _k
 
 # Felle: VariationName = Hash von "animal_visual_variation_<fell>"
 FURS = json.loads((APP_DIR / "furs.json").read_text(encoding="utf-8"))
@@ -176,7 +180,8 @@ def guess_reserve(save_dir: Path):
 def blank_db():
     return {"version": 2, "grinds": [], "unassigned": [], "customSpecies": {}, "selected": None,
             "labels": {"species": {}, "fur": {}, "reserve": {}},
-            "seen": [], "events": [], "speciesOverrides": {}, "settings": {"saveDir": "", "autoStart": False}}
+            "seen": [], "events": [], "speciesOverrides": {}, "knownGOs": [],
+            "settings": {"saveDir": "", "autoStart": False, "notifySpawn": True, "notifyKill": True, "sound": True}}
 
 
 class Store:
@@ -254,6 +259,111 @@ def species_name(key):
 
 
 # ---------------------------------------------------------------- Watcher
+POP_SPECIES_BY_HASH = {hashlittle(f"{k}_population".encode()): k for k in SPECIES}
+POP_SPECIES_BY_HASH.update({hashlittle(f"{k}_population".encode()): k
+                            for r in RESERVE_DATA.values() for k in r["species"]})
+pop_cache = {}      # Reservat-Index -> Zusammenfassung
+zone_cache = {}     # Reservat-Index -> Liste entdeckter Bedürfniszonen
+
+
+def read_population(path: Path, idx: int):
+    """Fasst animal_population_N zusammen: pro Art Anzahl, Diamanten, Great Ones (+ Zonen ihrer Herde)."""
+    data = read_adf(path)
+    order = RESERVE_DATA.get(idx, {}).get("species", [])
+    result, n = [], 0
+    for p in data.get("Populations") or []:
+        animals = [(g, a) for g in p.get("Groups") or [] for a in g.get("Animals") or []]
+        if not animals:
+            continue
+        key = POP_SPECIES_BY_HASH.get(p["NameHashId"]) or (order[n] if n < len(order) else f"p:{p['NameHashId']}")
+        n += 1
+        info = species_info(key) or {}
+        dlow, dhigh = info.get("dlow"), info.get("dhigh")
+        males = [(g, a) for g, a in animals if a.get("Gender") == 1]
+        scores = sorted((a["Score"] for _, a in males), reverse=True)
+        gos = []
+        for g, a in males:
+            flag = a.get("IsGreatOne") == 1
+            by_score = info.get("go") and dhigh is not None and a["Score"] > dhigh + 0.01
+            if flag or by_score:
+                gos.append({"id": a.get("Id"), "score": round(a["Score"], 3), "weight": round(a["Weight"], 2),
+                            "zones": [z & 0xFFFFFFFF for z in g.get("NeedZonePathGuids") or []]})
+        result.append({
+            "key": key, "count": len(animals), "males": len(males),
+            "diamonds": sum(1 for s in scores if dlow is not None and s >= dlow) if dlow is not None else None,
+            "top": [round(s, 2) for s in scores[:3]], "gos": gos, "go": bool(info.get("go")),
+        })
+    return {"idx": idx, "name": RESERVES.get(idx, f"Reservat {idx}"), "mtime": int(path.stat().st_mtime * 1000),
+            "species": result}
+
+
+def read_need_zones(path: Path):
+    data = read_adf(path)
+    out = {}
+    for r in data.get("NZData") or []:
+        zs = []
+        for z in r.get("NeedZoneData") or []:
+            p = z["Position"]
+            zs.append({"id": z["NeedZoneId"] & 0xFFFFFFFF, "x": round(p["X"], 1), "z": round(p["Z"], 1),
+                       "type": NEED_TYPES.get(z["NeedType"], "other"),
+                       "from": z["NeedZoneStartTimeHours"], "to": z["NeedZoneEndTimeHours"],
+                       "species": species_key_for_hash(z["AnimalTypeLocalizationName"])})
+        out[int(r["ReserveId"])] = zs
+    return out
+
+
+def check_great_one_spawns(summary):
+    """Meldet Great Ones, die neu in einer Population auftauchen."""
+    db = store.db
+    known = set(db.setdefault("knownGOs", []))
+    current = set()
+    for sp in summary["species"]:
+        for go in sp["gos"]:
+            gid = f"{summary['idx']}:{sp['key']}:{go['id']}:{go['score']}"
+            current.add(gid)
+            if gid not in known:
+                add_event("go_spawn", f"👑 Great One {species_name(sp['key'])} in {summary['name']} gesichtet! "
+                                      f"({go['score']} Punkte)", None)
+    prefix = f"{summary['idx']}:"
+    db["knownGOs"] = [k for k in known if not k.startswith(prefix)] + sorted(current)
+    store.save()
+
+
+def watch_world_files(save_dir: Path, sigs: dict):
+    for f in save_dir.iterdir():
+        name = f.name
+        if not (name.startswith("animal_population_") or name == "found_need_zones_adf"):
+            continue
+        st = f.stat()
+        sig = (st.st_mtime_ns, st.st_size)
+        if sigs.get(name) == sig:
+            continue
+        try:
+            if name == "found_need_zones_adf":
+                zones = read_need_zones(f)
+                with store.lock:
+                    zone_cache.clear()
+                    zone_cache.update(zones)
+            else:
+                idx = int(name.rsplit("_", 1)[1])
+                summary = read_population(f, idx)
+                with store.lock:
+                    pop_cache[idx] = summary
+                    init = store.db.setdefault("popInitialized", [])
+                    if idx in init:
+                        check_great_one_spawns(summary)
+                    else:
+                        # Reservat zum ersten Mal gesehen: vorhandene Great Ones nur merken, nicht melden
+                        init.append(idx)
+                        store.db["knownGOs"] = store.db.get("knownGOs", []) + [
+                            f"{idx}:{s['key']}:{g['id']}:{g['score']}" for s in summary["species"] for g in s["gos"]]
+                        store.save()
+            sigs[name] = sig
+            store.rev += 1
+        except Exception as ex:
+            status["lastError"] = f"{name}: {type(ex).__name__}: {ex}"
+
+
 def entry_key(e):
     return f"{e['Timestamp']}:{e['SpeciesName']}:{e['Score']:.4f}"
 
@@ -317,6 +427,7 @@ def pick_grind(key):
 def watcher():
     last_sig = None
     first = True
+    world_sigs = {}
     while True:
         try:
             custom = store.db["settings"].get("saveDir")
@@ -343,6 +454,7 @@ def watcher():
                     first = False
                     status["lastRead"] = int(time.time() * 1000)
                     status["lastError"] = None
+                watch_world_files(save_dir, world_sigs)
         except Exception as ex:  # z. B. Datei wird gerade geschrieben
             status["lastError"] = f"{type(ex).__name__}: {ex}"
         time.sleep(POLL_SECONDS)
@@ -452,7 +564,8 @@ def do_action(p):
     elif a == "clear_unassigned":
         db["unassigned"] = []
     elif a == "settings":
-        db["settings"].update({k: v for k, v in p.get("settings", {}).items() if k in ("saveDir", "autoStart")})
+        db["settings"].update({k: v for k, v in p.get("settings", {}).items()
+                               if k in ("saveDir", "autoStart", "notifySpawn", "notifyKill", "sound")})
     elif a == "import":
         data = p["data"]
         if not isinstance(data.get("grinds"), list):
@@ -517,8 +630,20 @@ class Handler(BaseHTTPRequestHandler):
                 st = dict(status)
                 st["reserve"] = RESERVES.get(st["reserveIdx"]) if st["reserveIdx"] is not None else None
                 body = json.dumps({"rev": store.rev, "db": store.db, "status": st, "species": SPECIES,
-                                   "furs": {str(h): v["name"] for h, v in FUR_BY_HASH.items()}},
+                                   "furs": {str(h): v["name"] for h, v in FUR_BY_HASH.items()},
+                                   "populations": sorted(pop_cache.values(), key=lambda s: s["name"]),
+                                   "zoneReserves": {str(k): {"name": RESERVES.get(k, f"Reservat {k}"), "count": len(v)}
+                                                    for k, v in zone_cache.items() if v}},
                                   ensure_ascii=False)
+            return self._send(200, body)
+        if self.path.startswith("/api/zones"):
+            try:
+                idx = int(self.path.partition("reserve=")[2] or -1)
+            except ValueError:
+                idx = -1
+            with store.lock:
+                body = json.dumps({"reserve": idx, "zones": zone_cache.get(idx, []),
+                                   "population": pop_cache.get(idx)}, ensure_ascii=False)
             return self._send(200, body)
         if self.path == "/api/status":
             return self._send(200, json.dumps(status))

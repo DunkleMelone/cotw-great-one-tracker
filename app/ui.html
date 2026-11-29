@@ -118,6 +118,7 @@
   <div class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">verbinde …</span></div>
   <nav>
     <button data-view="grind" class="active">Grind</button>
+    <button data-view="map">Karte &amp; Reservate</button>
     <button data-view="stats">Statistik</button>
     <button data-view="history">Verlauf</button>
     <button data-view="settings">Einstellungen</button>
@@ -136,6 +137,7 @@
       <div id="grindPanel"></div>
     </div>
   </section>
+  <section id="view-map" hidden></section>
   <section id="view-stats" hidden></section>
   <section id="view-history" hidden></section>
   <section id="view-settings" hidden></section>
@@ -194,9 +196,15 @@
     const maxId = evs.length ? evs[evs.length - 1].id : 0;
     if (first) lastEvent = maxId;
     else if (maxId > lastEvent) {
+      const set = S.db.settings || {};
       for (const e of evs.filter(e => e.id > lastEvent)) {
-        if (e.type === 'go') celebrate(e.text);
-        else toast(e.text);
+        if (e.type === 'go') {
+          celebrate(e.text);
+          if (set.notifyKill !== false) notify('Great One erlegt! 👑', e.text);
+        } else if (e.type === 'go_spawn') {
+          celebrate(e.text);
+          if (set.notifySpawn !== false) notify('Great One gespawnt! 👑', e.text);
+        } else toast(e.text);
         if (e.grind) { newKillT = Date.now(); }
       }
       lastEvent = maxId;
@@ -211,6 +219,31 @@
     $('#liveTxt').textContent = st.watching
       ? `Spielstand verbunden${st.reserve ? ' · zuletzt: ' + st.reserve : ''}${st.lastError ? ' · ⚠ ' + st.lastError : ''}`
       : (st.lastError || 'Spielstand nicht gefunden');
+  }
+
+  // ---------- Benachrichtigungen ----------
+  function playSound() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'triangle'; o.frequency.value = f;
+        const t0 = ctx.currentTime + i * 0.16;
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+        o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + 0.55);
+      });
+    } catch { /* kein Audio */ }
+  }
+  function notify(title, body) {
+    if ((S.db.settings || {}).sound !== false) playSound();
+    try {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        const n = new Notification(title, { body, requireInteraction: true, tag: 'cotw-go-' + Date.now() });
+        n.onclick = () => { window.focus(); n.close(); };
+      }
+    } catch { /* Benachrichtigungen nicht verfügbar */ }
+    document.title = '👑 ' + title;
+    setTimeout(() => document.title = 'Great One Tracker', 15000);
   }
 
   function celebrate(text) { $('#celebrateTxt').textContent = text; $('#celebrate').classList.add('open'); }
@@ -239,7 +272,7 @@
   document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
     view = b.dataset.view;
     document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
-    ['grind', 'stats', 'history', 'settings'].forEach(v => $('#view-' + v).hidden = v !== view);
+    ['grind', 'map', 'stats', 'history', 'settings'].forEach(v => $('#view-' + v).hidden = v !== view);
     render(true);
   }));
 
@@ -251,6 +284,7 @@
     if (modalOpen() && !force) { pendingRender = true; return; }
     pendingRender = false;
     if (view === 'grind') renderGrind();
+    if (view === 'map') renderMapView();
     if (view === 'stats') renderStats();
     if (view === 'history') renderHistory();
     if (view === 'settings') renderSettings();
@@ -506,6 +540,140 @@
 
   $('#btnNewGrind').onclick = () => grindModal(null);
 
+  // ---------- Karte & Reservate ----------
+  const ZT = { drink: { c: '#4aa3ff', n: 'Trinken', i: '💧' }, feed: { c: '#7ccf6b', n: 'Fressen', i: '🌿' }, rest: { c: '#d9a441', n: 'Ruhen', i: '🛏' }, other: { c: '#999', n: 'Sonstige', i: '•' } };
+  const M = { reserve: null, species: '', types: { drink: true, feed: true, rest: true }, hour: null, flip: false, goOnly: false, vb: null, data: null, dataKey: '' };
+  const fmtH = h => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
+  const activeAt = (z, h) => { const a = z.from, b = z.to; return a <= b ? (h >= a && h < b) : (h >= a || h < b); };
+
+  async function loadZones() {
+    const key = M.reserve + ':' + S.rev;
+    if (M.dataKey === key) return;
+    try { M.data = await (await fetch('/api/zones?reserve=' + M.reserve, { cache: 'no-store' })).json(); M.dataKey = key; }
+    catch { M.data = null; }
+  }
+
+  function goZoneIds(pop) {
+    const ids = new Set();
+    (pop?.species || []).forEach(s => s.gos.forEach(g => g.zones.forEach(z => ids.add(z))));
+    return ids;
+  }
+
+  async function renderMapView() {
+    const pops = S.populations || [];
+    const zr = S.zoneReserves || {};
+    const resList = [...new Set([...pops.map(p => String(p.idx)), ...Object.keys(zr)])]
+      .map(k => ({ idx: +k, name: (pops.find(p => p.idx === +k) || zr[k] || {}).name || 'Reservat ' + k }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (M.reserve == null && resList.length) {
+      const cur = S.status.reserveIdx;
+      M.reserve = (zr[cur] || pops.some(p => p.idx === cur)) ? cur : (Object.keys(zr)[0] != null ? +Object.keys(zr)[0] : resList[0].idx);
+    }
+    // Übersicht aller Reservate
+    const goRows = pops.flatMap(p => p.species.filter(s => s.go).map(s => ({ p, s })));
+    const anyGO = goRows.filter(r => r.s.gos.length);
+    let html = `<div class="card section"><h2>🦌 Great-One-Arten in deinen Reservaten</h2>
+      ${anyGO.length ? anyGO.map(({ p, s }) => `<div class="banner"><span class="grow">👑 <b>${s.gos.length}× Great One ${esc(spName(s.key))}</b> in <b>${esc(p.name)}</b>: ${s.gos.map(g => g.score + ' Pkt').join(', ')}</span><button class="small primary" data-showres="${p.idx}">Herde auf Karte</button></div>`).join('') : ''}
+      ${goRows.length ? `<table><thead><tr><th>Reservat</th><th>Art</th><th class="num">Tiere</th><th class="num">♂</th><th class="num">💎 lebend</th><th class="num">Top-Punkte</th><th class="num">👑</th><th>Stand</th></tr></thead><tbody>
+        ${goRows.sort((a, b) => a.p.name.localeCompare(b.p.name) || spName(a.s.key).localeCompare(spName(b.s.key))).map(({ p, s }) => `<tr>
+          <td>${esc(p.name)}</td><td>${esc(spName(s.key))}</td><td class="num">${fmtNum(s.count)}</td><td class="num">${fmtNum(s.males)}</td>
+          <td class="num">${s.diamonds == null ? '–' : fmtNum(s.diamonds)}</td><td class="num">${s.top.join(' / ')}</td>
+          <td class="num" style="color:var(--go);font-weight:700">${s.gos.length || ''}</td><td class="muted" style="font-size:12px">${fmtDate(p.mtime)}</td></tr>`).join('')}
+      </tbody></table>` : '<div class="empty">Noch keine Populationsdaten gefunden.</div>'}
+      <p class="hint" style="text-align:left">Die Populationen stammen aus deinem Spielstand. Das Spiel schreibt sie z. B. beim Verlassen eines Reservats oder beim Beenden. Die Spalte „Stand“ zeigt das Datum.</p></div>`;
+
+    html += `<div class="card"><h2>🗺 Bedürfniszonen</h2>
+      <div class="toolbar" style="justify-content:flex-start;align-items:center;margin-bottom:10px">
+        <select id="mRes">${resList.map(r => `<option value="${r.idx}" ${r.idx === M.reserve ? 'selected' : ''}>${esc(r.name)}${zr[r.idx] ? ` (${zr[r.idx].count} Zonen)` : ' (keine Zonen)'}</option>`).join('')}</select>
+        <select id="mSp"><option value="">Alle Arten</option></select>
+        ${Object.entries(ZT).filter(([k]) => k !== 'other').map(([k, v]) => `<label class="check" style="margin:0"><input type="checkbox" data-zt="${k}" ${M.types[k] ? 'checked' : ''}> <span style="color:${v.c}">${v.i} ${v.n}</span></label>`).join('')}
+        <label class="check" style="margin:0"><input type="checkbox" id="mGoOnly" ${M.goOnly ? 'checked' : ''}> 👑 nur Great-One-Herde</label>
+      </div>
+      <div class="toolbar" style="justify-content:flex-start;align-items:center;margin-bottom:10px">
+        <label class="check" style="margin:0"><input type="checkbox" id="mAllT" ${M.hour == null ? 'checked' : ''}> Alle Zeiten</label>
+        <input type="range" id="mHour" min="0" max="23.5" step="0.5" value="${M.hour ?? 6}" style="flex:1;min-width:160px" ${M.hour == null ? 'disabled' : ''}>
+        <b id="mHourTxt" style="min-width:110px">${M.hour == null ? '' : '🕒 ' + fmtH(M.hour) + ' Uhr'}</b>
+        <button class="small" id="mFlip">⇅ Spiegeln</button><button class="small" id="mReset">⟲ Ansicht</button>
+      </div>
+      <div id="mapWrap" style="position:relative;background:#0c0f0a;border:1px solid var(--line);border-radius:10px;height:620px;overflow:hidden;cursor:grab"></div>
+      <div id="mapInfo" class="muted" style="font-size:13px;margin-top:8px"></div>
+      <div class="card" style="margin-top:12px;background:var(--panel2)"><h2 id="zlTitle">Zonen</h2><div id="zoneList" class="kill-list" style="max-height:260px"></div></div>
+      <p class="hint" style="text-align:left">Zu sehen sind die Bedürfniszonen, die du im Spiel entdeckt hast. Mausrad = Zoom, Ziehen = Verschieben, Hover = Details. Zonen der Great-One-Herde sind gold umrandet. Die Ingame-Uhrzeit wird nicht gespeichert, stell sie mit dem Regler ein.</p></div>`;
+    $('#view-map').innerHTML = html;
+    document.querySelectorAll('[data-showres]').forEach(b => b.onclick = () => { M.reserve = +b.dataset.showres; M.goOnly = true; M.vb = null; renderMapView(); });
+    $('#mRes').onchange = e => { M.reserve = +e.target.value; M.vb = null; M.species = ''; renderMapView(); };
+    document.querySelectorAll('[data-zt]').forEach(c => c.onchange = () => { M.types[c.dataset.zt] = c.checked; drawMap(); });
+    $('#mGoOnly').onchange = e => { M.goOnly = e.target.checked; drawMap(); };
+    $('#mAllT').onchange = e => { M.hour = e.target.checked ? null : +$('#mHour').value; $('#mHour').disabled = e.target.checked; drawMap(); };
+    $('#mHour').oninput = e => { M.hour = +e.target.value; drawMap(); };
+    $('#mFlip').onclick = () => { M.flip = !M.flip; M.vb = null; drawMap(); };
+    $('#mReset').onclick = () => { M.vb = null; drawMap(); };
+    $('#mSp').onchange = e => { M.species = e.target.value; drawMap(); };
+    await loadZones();
+    drawMap();
+  }
+
+  function drawMap() {
+    const wrap = $('#mapWrap'); if (!wrap) return;
+    const all = (M.data && M.data.zones) || [];
+    const goIds = goZoneIds(M.data && M.data.population);
+    // Arten-Filter befüllen
+    const spSel = $('#mSp');
+    const sps = [...new Set(all.map(z => z.species))].sort((a, b) => spName(a).localeCompare(spName(b)));
+    spSel.innerHTML = `<option value="">Alle Arten (${sps.length})</option>` + sps.map(k => `<option value="${esc(k)}" ${k === M.species ? 'selected' : ''}>${(spInfo(k) || {}).go ? '👑 ' : ''}${esc(spName(k))}</option>`).join('');
+    $('#mHourTxt').textContent = M.hour == null ? '' : '🕒 ' + fmtH(M.hour) + ' Uhr';
+    if (!all.length) { wrap.innerHTML = `<div class="empty" style="padding-top:240px">Für dieses Reservat hast du noch keine Bedürfniszonen entdeckt.</div>`; $('#zoneList').innerHTML = ''; $('#mapInfo').textContent = ''; return; }
+    const fy = z => M.flip ? -z : z;
+    let minX = Math.min(...all.map(z => z.x)), maxX = Math.max(...all.map(z => z.x));
+    let minY = Math.min(...all.map(z => fy(z.z))), maxY = Math.max(...all.map(z => fy(z.z)));
+    const pad = 200;
+    if (!M.vb) { const w = Math.max(maxX - minX, maxY - minY) + pad * 2; M.vb = [(minX + maxX) / 2 - w / 2, (minY + maxY) / 2 - w / 2, w, w]; }
+    const vis = all.filter(z => (M.types[z.type] ?? true) && (!M.species || z.species === M.species) && (!M.goOnly || goIds.has(z.id)));
+    const r = M.vb[2] / 160;
+    const grid = [];
+    const step = 1000;
+    for (let x = Math.floor((minX - 2000) / step) * step; x <= maxX + 2000; x += step) grid.push(`<line x1="${x}" y1="${minY - 2000}" x2="${x}" y2="${maxY + 2000}" />`);
+    for (let y = Math.floor((minY - 2000) / step) * step; y <= maxY + 2000; y += step) grid.push(`<line x1="${minX - 2000}" y1="${y}" x2="${maxX + 2000}" y2="${y}" />`);
+    const dots = vis.map(z => {
+      const on = M.hour == null || activeAt(z, M.hour), go = goIds.has(z.id), c = (ZT[z.type] || ZT.other).c;
+      return `<g class="zone" data-id="${z.id}" opacity="${on ? 1 : 0.13}">
+        ${go ? `<circle cx="${z.x}" cy="${fy(z.z)}" r="${r * 2.1}" fill="none" stroke="#f2c94c" stroke-width="${r * 0.6}"/>` : ''}
+        <circle cx="${z.x}" cy="${fy(z.z)}" r="${r}" fill="${c}" stroke="#000" stroke-width="${r * 0.2}">
+          <title>${esc(spName(z.species))} – ${(ZT[z.type] || ZT.other).n}\n${fmtH(z.from)} – ${fmtH(z.to)} Uhr${go ? '\n👑 Great-One-Herde' : ''}</title></circle></g>`;
+    }).join('');
+    wrap.innerHTML = `<svg id="mapSvg" viewBox="${M.vb.join(' ')}" style="width:100%;height:100%;display:block" preserveAspectRatio="xMidYMid meet">
+      <g stroke="#1f281b" stroke-width="${M.vb[2] / 600}">${grid.join('')}</g>${dots}</svg>
+      <div style="position:absolute;left:10px;bottom:8px;font-size:12px;color:var(--muted)">Raster: 1 km</div>`;
+    const active = M.hour == null ? vis : vis.filter(z => activeAt(z, M.hour));
+    $('#mapInfo').textContent = `${vis.length} Zonen angezeigt${M.hour == null ? '' : `, davon ${active.length} um ${fmtH(M.hour)} Uhr aktiv`}${goIds.size ? ` · ${[...goIds].filter(id => all.some(z => z.id === id)).length} Zonen der Great-One-Herde entdeckt` : ''}`;
+    // Liste
+    const list = (M.hour == null ? vis : active).slice().sort((a, b) => (goIds.has(b.id) - goIds.has(a.id)) || a.from - b.from);
+    $('#zlTitle').textContent = M.hour == null ? `Zonen (${list.length})` : `Um ${fmtH(M.hour)} Uhr aktive Zonen (${list.length})`;
+    $('#zoneList').innerHTML = list.length ? `<table><thead><tr><th>Art</th><th>Typ</th><th>Zeit</th><th class="num">Position</th></tr></thead><tbody>${list.slice(0, 300).map(z => `
+      <tr><td>${goIds.has(z.id) ? '👑 ' : ''}${esc(spName(z.species))}</td><td style="color:${(ZT[z.type] || ZT.other).c}">${(ZT[z.type] || ZT.other).i} ${(ZT[z.type] || ZT.other).n}</td>
+      <td>${fmtH(z.from)} – ${fmtH(z.to)}</td><td class="num muted">${Math.round(z.x)} / ${Math.round(z.z)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Keine Zonen für diese Auswahl.</div>';
+    // Zoom & Pan
+    const svg = $('#mapSvg');
+    svg.onwheel = e => {
+      e.preventDefault();
+      const rect = svg.getBoundingClientRect(), s = Math.min(rect.width, rect.height);
+      const px = M.vb[0] + (e.clientX - rect.left - (rect.width - s) / 2) / s * M.vb[2];
+      const py = M.vb[1] + (e.clientY - rect.top - (rect.height - s) / 2) / s * M.vb[3];
+      const f = e.deltaY > 0 ? 1.2 : 1 / 1.2, w = Math.min(Math.max(M.vb[2] * f, 300), 40000);
+      M.vb = [px - (px - M.vb[0]) * w / M.vb[2], py - (py - M.vb[1]) * w / M.vb[3], w, w];
+      drawMap();
+    };
+    let drag = null;
+    svg.onmousedown = e => { drag = { x: e.clientX, y: e.clientY, vb: M.vb.slice() }; wrap.style.cursor = 'grabbing'; };
+    window.onmouseup = () => { drag = null; if (wrap) wrap.style.cursor = 'grab'; };
+    svg.onmousemove = e => {
+      if (!drag) return;
+      const rect = svg.getBoundingClientRect(), s = Math.min(rect.width, rect.height);
+      M.vb = [drag.vb[0] - (e.clientX - drag.x) / s * drag.vb[2], drag.vb[1] - (e.clientY - drag.y) / s * drag.vb[3], drag.vb[2], drag.vb[3]];
+      svg.setAttribute('viewBox', M.vb.join(' '));
+    };
+  }
+
   // ---------- Statistik ----------
   function goEvents() {
     const out = [];
@@ -602,6 +770,18 @@
       <div class="card"><h2>Benannte Felle</h2>
         ${furs.length ? furs.map(([h, v]) => `<span class="tag on" style="color:${v.rare ? 'var(--rare)' : 'var(--text)'}" data-fur="${esc(h)}">${v.rare ? '✨ ' : ''}${esc(v.name || '#' + h)}</span>`).join('') : '<span class="muted">Noch keine. Klicke in der Kill-Liste auf „benennen“.</span>'}
       </div>
+      <div class="card"><h2>🔔 Benachrichtigungen</h2>
+        <label class="check"><input type="checkbox" id="nSpawn" ${set.notifySpawn !== false ? 'checked' : ''}> Benachrichtigen, wenn ein <b>Great One gespawnt</b> ist</label>
+        <label class="check"><input type="checkbox" id="nKill" ${set.notifyKill !== false ? 'checked' : ''}> Benachrichtigen, wenn ein Great One <b>erlegt</b> wurde</label>
+        <label class="check"><input type="checkbox" id="nSound" ${set.sound !== false ? 'checked' : ''}> Ton abspielen</label>
+        <p class="muted" style="font-size:13px">Windows-Benachrichtigung: <b id="nPerm">${'Notification' in window ? ({ granted: '✅ erlaubt', denied: '⛔ blockiert (in den Browser-Einstellungen freigeben)', default: '❔ noch nicht erlaubt' })[Notification.permission] : 'nicht verfügbar'}</b></p>
+        <div class="toolbar" style="justify-content:flex-start">
+          <button class="primary" id="nSave">Speichern</button>
+          <button id="nAsk">Benachrichtigungen erlauben</button>
+          <button id="nTest">Test</button>
+        </div>
+        <p class="hint" style="text-align:left">Das Spiel speichert die Tierpopulation nicht ständig, sondern z. B. beim Verlassen des Reservats, beim Schnellreisen oder beim Beenden. Ein Spawn wird gemeldet, sobald das Spiel ihn gespeichert hat.</p>
+      </div>
       <div class="card" style="grid-column:1/-1"><h2>Diamant-Grenzen der Great-One-Arten</h2>
         <p class="muted" style="font-size:13px">Ein Abschuss gilt als <b>💎 Diamant</b> ab der unteren Grenze und als <b>👑 Great One</b>, wenn er über dem Diamant-Maximum liegt. Fehlt das Maximum (z. B. bei neuen Arten), markiere das Great One von Hand oder trage die Werte hier ein.</p>
         <table><thead><tr><th>Art</th><th class="num">Diamant ab</th><th class="num">Diamant-Maximum</th><th></th></tr></thead><tbody>
@@ -620,6 +800,12 @@
     $('#btnAddSp').onclick = () => { const v = $('#newSp').value.trim(); if (v) act('add_custom_species', { name: v }); };
     document.querySelectorAll('[data-rm]').forEach(x => x.onclick = () => act('remove_custom_species', { key: x.dataset.rm }));
     document.querySelectorAll('[data-fur]').forEach(x => x.onclick = () => labelFurModal(x.dataset.fur));
+    $('#nSave').onclick = () => { act('settings', { settings: { notifySpawn: $('#nSpawn').checked, notifyKill: $('#nKill').checked, sound: $('#nSound').checked } }); toast('Gespeichert'); };
+    $('#nAsk').onclick = async () => {
+      if (!('Notification' in window)) return toast('Benachrichtigungen werden nicht unterstützt');
+      await Notification.requestPermission(); render(true);
+    };
+    $('#nTest').onclick = () => notify('Great One gespawnt! 👑', 'Test: So sieht die Benachrichtigung aus.');
     document.querySelectorAll('tr[data-th]').forEach(tr => tr.querySelector('button').onclick = () => {
       act('species_thresholds', { key: tr.dataset.th, dlow: tr.querySelector('.tl').value, dhigh: tr.querySelector('.th').value });
       toast('Grenzen gespeichert');
