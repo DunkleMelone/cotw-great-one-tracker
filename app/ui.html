@@ -26,6 +26,7 @@
   button:disabled { opacity: .4; cursor: default; }
   button.primary { background: var(--accent); color: #1b1606; border-color: var(--accent); font-weight: 600; }
   button.danger { border-color: var(--danger); color: #f3b1af; }
+  button.primary.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
   button.small { padding: 3px 8px; font-size: 12px; }
   nav button.active { background: var(--accent); color: #1b1606; border-color: var(--accent); }
   input, select, textarea { font: inherit; color: var(--text); background: #0d100b; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
@@ -247,6 +248,9 @@
     }
     renderLive();
     render();
+    // ?map=<grindId>: direkt die Karte dieses Grinds öffnen (z. B. aus dem Kompaktfenster)
+    const mapParam = first && new URLSearchParams(location.search).get('map');
+    if (mapParam && !COMPACT) window.showGrindMapById(mapParam);
   }
 
   function renderLive() {
@@ -365,7 +369,7 @@
     document.querySelectorAll('[data-start]').forEach(b => b.onclick = () => act('unassigned_to_grind', { species: b.dataset.start }));
     document.querySelectorAll('[data-move]').forEach(s => s.onchange = () => s.value && act('unassigned_to_grind', { species: s.dataset.move, target: s.value }));
     document.querySelectorAll('[data-label]').forEach(b => b.onclick = () => labelSpeciesModal(b.dataset.label));
-    $('#btnClearUn').onclick = () => confirm('Alle nicht zugeordneten Abschüsse verwerfen?') && act('clear_unassigned');
+    $('#btnClearUn').onclick = async () => (await ask('Hinweise verwerfen?', 'Alle nicht zugeordneten Abschüsse werden verworfen.', 'Verwerfen', true)) && act('clear_unassigned');
   }
 
   function renderGrind() {
@@ -396,6 +400,7 @@
           <div class="actions">
             ${unknown ? `<button id="btnLabelSp">Art benennen</button>` : ''}
             <button id="btnEditGrind" title="Bearbeiten">✏️</button>
+            <button id="btnGrindMap" class="primary" title="Karte mit Lebensraum, Zonen und Zeiten">🗺 Karte &amp; Zonen</button>
             <button id="btnEndGrind">Grind beenden</button>
           </div>
         </div>
@@ -448,7 +453,8 @@
     p.querySelectorAll('.kbtn').forEach(b => b.onclick = () => addKill(b.dataset.k));
     $('#btnUndo').onclick = undo;
     $('#btnBulk').onclick = bulkModal;
-    $('#btnEndGrind').onclick = () => confirm(`Grind „${spName(g.species)}“ beenden?`) && act('end_grind', { id: g.id });
+    $('#btnEndGrind').onclick = () => endGrindModal(g);
+    $('#btnGrindMap').onclick = () => showGrindMap(g);
     $('#btnEditGrind').onclick = () => grindModal(g);
     if (unknown) $('#btnLabelSp').onclick = () => labelSpeciesModal(g.species.slice(2));
     p.querySelectorAll('.kill-list tr[data-i]').forEach(tr => {
@@ -460,7 +466,7 @@
       });
       tr.querySelector('.score').onchange = e => act('edit_kill', { id: g.id, index: i, patch: { s: e.target.value === '' ? null : +e.target.value } });
       tr.querySelector('.note').onchange = e => act('edit_kill', { id: g.id, index: i, patch: { n: e.target.value } });
-      tr.querySelector('.x').onclick = () => confirm('Diesen Kill löschen?') && act('delete_kill', { id: g.id, index: i });
+      tr.querySelector('.x').onclick = async () => (await ask('Kill löschen?', `Kill #${i + 1} wird aus dem Grind entfernt.`, 'Löschen', true)) && act('delete_kill', { id: g.id, index: i });
       const fur = tr.querySelector('.fur');
       if (fur) fur.onclick = () => labelFurModal(fur.dataset.var);
     });
@@ -484,6 +490,7 @@
   // ---------- Kompaktmodus ----------
   const COMPACT = new URLSearchParams(location.search).has('compact');
   if (COMPACT) { document.body.classList.add('compact'); $('#compact').hidden = false; document.title = 'GO Tracker – Kompakt'; }
+  else window.name = 'cotw_main';
   $('#btnCompact').onclick = () => {
     const w = window.open('/?compact=1', 'cotw_compact', 'popup=yes,width=400,height=720');
     if (!w) toast('Popup wurde blockiert. Bitte Popups für den Tracker erlauben.');
@@ -504,6 +511,7 @@
       $('#compact').innerHTML = `
         <div class="c-top">${live}
           ${act.length > 1 ? `<select id="cSel">${act.map(x => `<option value="${x.id}" ${x.id === g.id ? 'selected' : ''}>${esc(spName(x.species))} – ${esc(x.reserve || '–')}</option>`).join('')}</select>` : '<span style="flex:1"></span>'}
+          <button class="small" id="cMap" title="Karte mit Zonen und Zeiten im Hauptfenster öffnen">🗺</button>
           ${exit}</div>
         <div class="c-title"><b>${esc(spName(g.species))}</b><div>📍 ${esc(g.reserve || '–')}</div></div>
         <div class="c-count ${Date.now() - newKillT < 1500 ? 'flash' : ''}">${fmtNum(s.sinceGo)}</div>
@@ -526,6 +534,10 @@
       $('#compact').querySelectorAll('.kbtn[data-k]').forEach(b => b.onclick = () => addKill(b.dataset.k));
       $('#cUndo').onclick = undo;
       if ($('#cSel')) $('#cSel').onchange = e => act('select', { id: e.target.value });
+      $('#cMap').onclick = () => {
+        if (window.opener && !window.opener.closed && window.opener.showGrindMapById) { window.opener.showGrindMapById(g.id); window.opener.focus(); }
+        else window.open('/?map=' + g.id, 'cotw_main');
+      };
     }
     $('#cExit').onclick = () => { if (window.opener && !window.opener.closed) { window.opener.focus(); window.close(); } else location.href = '/'; };
   }
@@ -547,27 +559,104 @@
     onMount && onMount($('#modal'));
     const f = $('#modal').querySelector('input,select'); f && f.focus();
   }
-  function closeModal() { $('#modalBg').classList.remove('open'); render(true); }
+  let modalResolve = null;
+  function closeModal() {
+    $('#modalBg').classList.remove('open');
+    if (modalResolve) { const r = modalResolve; modalResolve = null; r(false); }
+    render(true);
+  }
   const modalOpen = () => $('#modalBg').classList.contains('open');
   $('#modalBg').addEventListener('mousedown', e => { if (e.target.id === 'modalBg') closeModal(); });
 
+  // Eigener Bestätigungsdialog statt confirm() (Browser-Dialoge können unterdrückt werden)
+  function ask(title, text, okLabel = 'OK', danger = false) {
+    return new Promise(resolve => {
+      openModal(`<h3>${title}</h3>${text ? `<p class="muted">${text}</p>` : ''}
+        <div class="btns"><button id="mCancel">Abbrechen</button><button class="primary ${danger ? 'danger-fill' : ''}" id="mOk">${okLabel}</button></div>`, m => {
+        modalResolve = resolve;
+        m.querySelector('#mCancel').onclick = closeModal;
+        m.querySelector('#mOk').onclick = () => { modalResolve = null; resolve(true); closeModal(); };
+        m.querySelector('#mOk').focus();
+      });
+    });
+  }
+
+  function endGrindModal(g) {
+    const s = stats(g), evs = [];
+    let n = 0; g.kills.forEach(k => { n++; if (k.go) { evs.push(n); n = 0; } });
+    openModal(`
+      <h3>Grind beenden?</h3>
+      <p><b>${esc(spName(g.species))}</b> <span class="muted">· ${esc(g.reserve || '–')}</span></p>
+      <div class="stats" style="margin:10px 0 14px">
+        <div class="stat"><div class="v">${fmtNum(s.total)}</div><div class="k">Kills</div></div>
+        <div class="stat"><div class="v" style="color:var(--go)">${fmtNum(s.gos)}</div><div class="k">👑 Great Ones</div></div>
+        <div class="stat"><div class="v" style="color:var(--diamond)">${fmtNum(s.diamonds)}</div><div class="k">💎 Diamanten</div></div>
+        <div class="stat"><div class="v" style="font-size:16px">${fmtDur(Date.now() - g.start)}</div><div class="k">Dauer</div></div>
+      </div>
+      ${evs.length ? `<p class="muted" style="font-size:13px">Great Ones nach ${evs.map(fmtNum).join(', ')} Kills.</p>` : ''}
+      <p class="muted" style="font-size:13px">Der Grind wandert in den Verlauf und lässt sich dort jederzeit fortsetzen. Neue Abschüsse dieser Art werden danach nicht mehr mitgezählt.</p>
+      <div class="btns"><button id="mCancel">Abbrechen</button><button class="primary" id="mOk">Grind beenden</button></div>`, m => {
+      m.querySelector('#mCancel').onclick = closeModal;
+      m.querySelector('#mOk').onclick = async () => { closeModal(); await act('end_grind', { id: g.id }); toast('Grind beendet – siehe Verlauf'); };
+    });
+  }
+
+  // Reservate, in denen eine Art vorkommt
+  function reservesFor(species) {
+    const ids = (S.speciesReserves || {})[species] || [];
+    return ids.map(i => ({ idx: i, name: (S.reserveNames || {})[i] || 'Reservat ' + i }));
+  }
+
   function grindModal(g) {
     const edit = !!g;
+    const startSp = g ? g.species : (selGrind()?.species || 'red_deer');
     openModal(`
       <h3>${edit ? 'Grind bearbeiten' : 'Neuer Great-One-Grind'}</h3>
-      <label class="field">Tierart <select id="mSpecies">${speciesOptions(g ? g.species : 'red_deer')}</select></label>
-      <label class="field">Reservat <input id="mReserve" list="reserveList" value="${esc(g ? g.reserve : (S.status.reserve || ''))}" placeholder="z. B. Layton Lake District"></label>
+      <label class="field">Tierart <select id="mSpecies">${speciesOptions(startSp)}</select></label>
+      <label class="field">Reservat <select id="mResSel"></select></label>
+      <label class="field" id="mResFree" style="display:none">Reservat (frei eingeben) <input id="mReserve" list="reserveList" placeholder="z. B. Layton Lake District"></label>
       ${edit ? '' : `<label class="field">Schon vorhandene Kills (optional) <input id="mStart" type="number" min="0" placeholder="0"></label>`}
       <div class="btns"><button id="mCancel">Abbrechen</button><button class="primary" id="mOk">${edit ? 'Speichern' : 'Grind starten'}</button></div>`, m => {
+      const spSel = m.querySelector('#mSpecies'), resSel = m.querySelector('#mResSel');
+      const fillReserves = keep => {
+        const list = reservesFor(spSel.value);
+        const curIdx = S.status.reserveIdx;
+        const pre = keep ?? (list.some(r => r.idx === curIdx) ? curIdx : list[0]?.idx);
+        resSel.innerHTML = list.map(r => `<option value="${r.idx}" ${r.idx === pre ? 'selected' : ''}>${esc(r.name)}${r.idx === curIdx ? ' (zuletzt gespielt)' : ''}</option>`).join('')
+          + `<option value="free" ${list.length ? '' : 'selected'}>Anderes Reservat …</option>`;
+        updFree();
+      };
+      const updFree = () => { m.querySelector('#mResFree').style.display = resSel.value === 'free' ? '' : 'none'; };
+      spSel.onchange = () => fillReserves();
+      resSel.onchange = updFree;
+      if (edit) {
+        const known = reservesFor(g.species).find(r => r.idx === g.reserveIdx || r.name === g.reserve);
+        fillReserves(known ? known.idx : null);
+        if (!known) { resSel.value = 'free'; m.querySelector('#mReserve').value = g.reserve || ''; updFree(); }
+      } else fillReserves();
       m.querySelector('#mCancel').onclick = closeModal;
       m.querySelector('#mOk').onclick = async () => {
-        const species = m.querySelector('#mSpecies').value, reserve = m.querySelector('#mReserve').value.trim();
+        const species = spSel.value;
+        const free = resSel.value === 'free';
+        const reserveIdx = free ? null : +resSel.value;
+        const reserve = free ? m.querySelector('#mReserve').value.trim() : reservesFor(species).find(r => r.idx === reserveIdx)?.name || '';
         closeModal();
-        if (edit) await act('edit_grind', { id: g.id, species, reserve });
-        else await act('new_grind', { species, reserve, startKills: +(m.querySelector('#mStart').value || 0) });
+        if (edit) await act('edit_grind', { id: g.id, species, reserve, reserveIdx });
+        else await act('new_grind', { species, reserve, reserveIdx, startKills: +(m.querySelector('#mStart').value || 0) });
       };
     });
   }
+
+  // Karte mit Lebensraum, Zonen und Zeiten für einen Grind öffnen
+  function showGrindMap(g) {
+    let idx = g.reserveIdx;
+    if (idx == null) idx = reservesFor(g.species).find(r => r.name === g.reserve)?.idx ?? reservesFor(g.species)[0]?.idx;
+    if (idx == null) return toast('Für diesen Grind ist kein Reservat mit Kartendaten bekannt');
+    M.reserve = idx; M.species = g.species; M.goOnly = false; M.vb = null; M.dataKey = '';
+    document.querySelector('nav button[data-view=map]').click();
+    setTimeout(() => $('#mapWrap')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+  }
+  window.showGrindMapById = id => { const g = S.db.grinds.find(x => x.id === id); if (g) { window.focus(); showGrindMap(g); } };
 
   function goModal(g) {
     const s = stats(g);
@@ -948,7 +1037,7 @@
       const o = tr.querySelector('.open'), r = tr.querySelector('.reopen');
       if (o) o.onclick = () => goTo('select', g.id);
       if (r) r.onclick = () => goTo('reopen_grind', g.id);
-      tr.querySelector('.del').onclick = () => confirm(`Grind „${spName(g.species)}“ mit ${g.kills.length} Kills endgültig löschen?`) && act('delete_grind', { id: g.id });
+      tr.querySelector('.del').onclick = async () => (await ask('Grind löschen?', `„${esc(spName(g.species))}“ mit ${fmtNum(g.kills.length)} Kills wird endgültig gelöscht.`, 'Endgültig löschen', true)) && act('delete_grind', { id: g.id });
     });
   }
 
@@ -1032,11 +1121,11 @@
       const f = e.target.files[0]; if (!f) return;
       try {
         const data = JSON.parse(await f.text());
-        if (confirm('Aktuelle Daten durch das Backup ersetzen?')) { await act('import', { data }); toast('Backup importiert'); }
+        if (await ask('Backup importieren?', 'Die aktuellen Daten werden durch das Backup ersetzt.', 'Importieren', true)) { await act('import', { data }); toast('Backup importiert'); }
       } catch { alert('Ungültige Backup-Datei.'); }
       e.target.value = '';
     };
-    $('#btnReset').onclick = () => confirm('Wirklich ALLE Daten löschen?') && confirm('Ganz sicher?') && act('reset');
+    $('#btnReset').onclick = async () => (await ask('Wirklich ALLE Daten löschen?', 'Alle Grinds, Kills und Einstellungen werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein exportiertes Backup).', 'Alles löschen', true)) && act('reset');
   }
 
   // ---------- Tastatur ----------

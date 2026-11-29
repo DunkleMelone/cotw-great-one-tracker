@@ -371,6 +371,22 @@ def watch_world_files(save_dir: Path, sigs: dict):
 SPAWN_MAPS = json.loads((APP_DIR / "spawnmaps.json").read_text(encoding="utf-8"))
 _habitat_cache = {}
 
+def species_reserves():
+    """Art -> Reservate, in denen sie vorkommt.
+    Quelle pro Reservat, in dieser Reihenfolge: Population aus dem Spielstand,
+    bekannte Artenliste (reserves.json), Spawn-Maps des Spiels (enthalten teils ungenutzte Altdateien)."""
+    out = {}
+    for idx in set(RESERVES) | {int(k) for k in SPAWN_MAPS}:
+        if idx in pop_cache and pop_cache[idx]["species"]:
+            animals = [s["key"] for s in pop_cache[idx]["species"]]
+        elif RESERVE_DATA.get(idx, {}).get("species"):
+            animals = RESERVE_DATA[idx]["species"]
+        else:
+            animals = list(SPAWN_MAPS.get(str(idx), {}))
+        for a in animals:
+            out.setdefault(a, set()).add(idx)
+    return {k: sorted(v, key=lambda i: RESERVES.get(i, "")) for k, v in out.items()}
+
 
 def habitat(idx, animal):
     path = SPAWN_MAPS.get(str(idx), {}).get(animal)
@@ -498,9 +514,11 @@ def find_grind(gid):
     return next((g for g in store.db["grinds"] if g["id"] == gid), None)
 
 
-def new_grind(species, reserve, start_kills=0):
-    g = {"id": uuid.uuid4().hex[:10], "species": species, "reserve": reserve, "start": int(time.time() * 1000),
-         "end": None, "kills": []}
+def new_grind(species, reserve, start_kills=0, reserve_idx=None):
+    if reserve_idx is None:  # Nummer aus dem Namen ableiten, falls möglich
+        reserve_idx = next((i for i, n in RESERVES.items() if n == reserve), None)
+    g = {"id": uuid.uuid4().hex[:10], "species": species, "reserve": reserve, "reserveIdx": reserve_idx,
+         "start": int(time.time() * 1000), "end": None, "kills": []}
     for _ in range(min(int(start_kills or 0), 100000)):
         g["kills"].append({"t": g["start"], "g": "?", "d": False, "r": False, "go": False, "bulk": True})
     store.db["grinds"].append(g)
@@ -514,9 +532,11 @@ def do_action(p):
     g = find_grind(p.get("id")) if p.get("id") else None
     now = int(time.time() * 1000)
     if a == "new_grind":
-        new_grind(p["species"], p.get("reserve", ""), p.get("startKills", 0))
+        new_grind(p["species"], p.get("reserve", ""), p.get("startKills", 0), p.get("reserveIdx"))
     elif a == "edit_grind" and g:
         g["species"], g["reserve"] = p["species"], p.get("reserve", "")
+        g["reserveIdx"] = p.get("reserveIdx") if p.get("reserveIdx") is not None else \
+            next((i for i, n in RESERVES.items() if n == g["reserve"]), None)
     elif a == "end_grind" and g:
         g["end"] = now
         if db["selected"] == g["id"]:
@@ -667,6 +687,8 @@ class Handler(BaseHTTPRequestHandler):
                                    "furs": {str(h): v["name"] for h, v in FUR_BY_HASH.items()},
                                    "populations": sorted(pop_cache.values(), key=lambda s: s["name"]),
                                    "mapReserves": {k: RESERVES.get(int(k), f"Reservat {k}") for k in SPAWN_MAPS},
+                                   "reserveNames": {str(k): v for k, v in RESERVES.items()},
+                                   "speciesReserves": species_reserves(),
                                    "zoneReserves": {str(k): {"name": RESERVES.get(k, f"Reservat {k}"), "count": len(v)}
                                                     for k, v in zone_cache.items() if v}},
                                   ensure_ascii=False)
