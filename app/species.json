@@ -1,0 +1,660 @@
+{
+"american_alligator": {
+"name": "American Alligator",
+"en": "American Alligator",
+"dlow": 492,
+"dhigh": 530.0,
+"go": false
+},
+"antelope_jackrabbit": {
+"name": "Antelope Jackrabbit",
+"en": "Antelope Jackrabbit",
+"dlow": 6.33,
+"dhigh": 6.83,
+"go": false
+},
+"axis_deer": {
+"name": "Axishirsch",
+"en": "Axis Deer",
+"dlow": 217.29,
+"dhigh": 237.937,
+"go": false
+},
+"beceite_ibex": {
+"name": "Beceite Ibex",
+"en": "Beceite Ibex",
+"dlow": 191.63,
+"dhigh": 207.864,
+"go": false
+},
+"bighorn_sheep": {
+"name": "Bighorn Sheep",
+"en": "Bighorn Sheep",
+"dlow": 164.63,
+"dhigh": 175.248,
+"go": false
+},
+"black_bear": {
+"name": "Schwarzbär",
+"en": "Black Bear",
+"dlow": 22.8,
+"dhigh": 24.0,
+"go": true
+},
+"black_grouse": {
+"name": "Black Grouse",
+"en": "Black Grouse",
+"dlow": 120,
+"dhigh": 125.0,
+"go": false
+},
+"blackbuck": {
+"name": "Blackbuck",
+"en": "Blackbuck",
+"dlow": 132.26,
+"dhigh": 140.897,
+"go": false
+},
+"blacktail_deer": {
+"name": "Blacktail Deer",
+"en": "Blacktail Deer",
+"dlow": 177.58,
+"dhigh": 191.961,
+"go": false
+},
+"blue_wildebeest": {
+"name": "Blue Wildebeest",
+"en": "Blue Wildebeest",
+"dlow": 37.69,
+"dhigh": 40.0,
+"go": false
+},
+"bobcat": {
+"name": "Bobcat",
+"en": "Bobcat",
+"dlow": 27.68,
+"dhigh": 28.98,
+"go": false
+},
+"canada_goose": {
+"name": "Kanadagans",
+"en": "Canada Goose",
+"dlow": 8.59,
+"dhigh": 9.2,
+"go": false
+},
+"cape_buffalo": {
+"name": "Cape Buffalo",
+"en": "Cape Buffalo",
+"dlow": 151.35,
+"dhigh": 162.5,
+"go": false
+},
+"caribou": {
+"name": "Caribou",
+"en": "Caribou",
+"dlow": 430.23,
+"dhigh": 469.903,
+"go": false
+},
+"chamois": {
+"name": "Gämse",
+"en": "Chamois",
+"dlow": 58,
+"dhigh": 61.89,
+"go": false
+},
+"cinnamon_teal": {
+"name": "Cinnamon Teal",
+"en": "Cinnamon Teal",
+"dlow": 4.6,
+"dhigh": 4.8,
+"go": false
+},
+"collared_peccary": {
+"name": "Collared Peccary",
+"en": "Collared Peccary",
+"dlow": 144.25,
+"dhigh": 159.5,
+"go": false
+},
+"coyote": {
+"name": "Coyote",
+"en": "Coyote",
+"dlow": 56.87,
+"dhigh": 59.525,
+"go": false
+},
+"eastern_cottontail_rabbit": {
+"name": "Eastern Cottontail Rabbit",
+"en": "Eastern Cottontail Rabbit",
+"dlow": 1.97,
+"dhigh": 2.1,
+"go": false
+},
+"eastern_wild_turkey": {
+"name": "Eastern Wild Turkey",
+"en": "Eastern Wild Turkey",
+"dlow": 4.62,
+"dhigh": 4.8,
+"go": false
+},
+"eu_bison": {
+"name": "Eu Bison",
+"en": "Eu Bison",
+"dlow": 127.62,
+"dhigh": 146.32,
+"go": false
+},
+"eu_hare": {
+"name": "Eu Hare",
+"en": "Eu Hare",
+"dlow": 6.5,
+"dhigh": 7.0,
+"go": false
+},
+"eu_rabbit": {
+"name": "Eu Rabbit",
+"en": "Eu Rabbit",
+"dlow": 2.4,
+"dhigh": 2.6,
+"go": false
+},
+"eurasian_brown_bear": {
+"name": "Braunbär",
+"en": "Eurasian Brown Bear",
+"dlow": 27.7,
+"dhigh": 29.0,
+"go": false
+},
+"eurasian_lynx": {
+"name": "Eurasischer Luchs",
+"en": "Eurasian Lynx",
+"dlow": 27.68,
+"dhigh": 28.98,
+"go": false
+},
+"eurasian_teal": {
+"name": "Eurasian Teal",
+"en": "Eurasian Teal",
+"dlow": 354,
+"dhigh": 360,
+"go": false
+},
+"eurasian_wigeon": {
+"name": "Eurasian Wigeon",
+"en": "Eurasian Wigeon",
+"dlow": 905,
+"dhigh": 950.0,
+"go": false
+},
+"fallow_deer": {
+"name": "Damhirsch",
+"en": "Fallow Deer",
+"dlow": 249.99,
+"dhigh": 270.73,
+"go": true
+},
+"feral_goat": {
+"name": "Verwilderte Ziege",
+"en": "Feral Goat",
+"dlow": 208.71,
+"dhigh": 225.758,
+"go": false
+},
+"feral_pig": {
+"name": "Wildes Hausschwein",
+"en": "Feral Pig",
+"dlow": 144.25,
+"dhigh": 159.5,
+"go": false
+},
+"gemsbok": {
+"name": "Gemsbok",
+"en": "Gemsbok",
+"dlow": 337.59,
+"dhigh": 358.0,
+"go": false
+},
+"goldeneye": {
+"name": "Goldeneye",
+"en": "Goldeneye",
+"dlow": 1200,
+"dhigh": 1300.0,
+"go": false
+},
+"gray_fox": {
+"name": "Gray Fox",
+"en": "Gray Fox",
+"dlow": 6.43,
+"dhigh": 6.8,
+"go": false
+},
+"gray_wolf": {
+"name": "Grauwolf",
+"en": "Gray Wolf",
+"dlow": 39,
+"dhigh": 40.0,
+"go": true
+},
+"gredos_ibex": {
+"name": "Gredos Ibex",
+"en": "Gredos Ibex",
+"dlow": 100.17,
+"dhigh": 106.719,
+"go": false
+},
+"green_wing_teal": {
+"name": "Green Wing Teal",
+"en": "Green Wing Teal",
+"dlow": 480,
+"dhigh": 500.0,
+"go": false
+},
+"greylag_goose": {
+"name": "Greylag Goose",
+"en": "Greylag Goose",
+"dlow": 3.85,
+"dhigh": 4.0,
+"go": false
+},
+"grizzly_bear": {
+"name": "Grizzly Bear",
+"en": "Grizzly Bear",
+"dlow": 66.94,
+"dhigh": 69.0,
+"go": false
+},
+"harlequin_duck": {
+"name": "Harlequin Duck",
+"en": "Harlequin Duck",
+"dlow": 7.2,
+"dhigh": 7.5,
+"go": false
+},
+"hazel_grouse": {
+"name": "Hazel Grouse",
+"en": "Hazel Grouse",
+"dlow": 435,
+"dhigh": 450.0,
+"go": false
+},
+"iberian_mouflon": {
+"name": "Iberian Mouflon",
+"en": "Iberian Mouflon",
+"dlow": 179.56,
+"dhigh": 191.36,
+"go": false
+},
+"iberian_wolf": {
+"name": "Iberian Wolf",
+"en": "Iberian Wolf",
+"dlow": 39,
+"dhigh": 40.0,
+"go": false
+},
+"jackrabbit": {
+"name": "Jackrabbit",
+"en": "Jackrabbit",
+"dlow": 6.33,
+"dhigh": 6.83,
+"go": false
+},
+"lesser_kudu": {
+"name": "Lesser Kudu",
+"en": "Lesser Kudu",
+"dlow": 151.64,
+"dhigh": 157.901,
+"go": false
+},
+"lion": {
+"name": "Lion",
+"en": "Lion",
+"dlow": 48.5,
+"dhigh": 50.0,
+"go": false
+},
+"mallard": {
+"name": "Stockente",
+"en": "Mallard",
+"dlow": 19.62,
+"dhigh": 21.0,
+"go": false
+},
+"mexican_bobcat": {
+"name": "Mexican Bobcat",
+"en": "Mexican Bobcat",
+"dlow": 27.68,
+"dhigh": 28.98,
+"go": false
+},
+"moose": {
+"name": "Elch",
+"en": "Moose",
+"dlow": 274.99,
+"dhigh": 301.959,
+"go": true
+},
+"mountain_goat": {
+"name": "Mountain Goat",
+"en": "Mountain Goat",
+"dlow": 107.67,
+"dhigh": 115.529,
+"go": false
+},
+"mountain_hare": {
+"name": "Mountain Hare",
+"en": "Mountain Hare",
+"dlow": 5.6,
+"dhigh": 6.0,
+"go": false
+},
+"mountain_lion": {
+"name": "Mountain Lion",
+"en": "Mountain Lion",
+"dlow": null,
+"dhigh": null,
+"go": false
+},
+"mule_deer": {
+"name": "Maultierhirsch",
+"en": "Mule Deer",
+"dlow": 312.17,
+"dhigh": 342.714,
+"go": true
+},
+"northern_bobwhite_quail": {
+"name": "Northern Bobwhite Quail",
+"en": "Northern Bobwhite Quail",
+"dlow": 238,
+"dhigh": 250.0,
+"go": false
+},
+"pheasant": {
+"name": "Jagdfasan",
+"en": "Pheasant",
+"dlow": 20.29,
+"dhigh": 21.9,
+"go": true
+},
+"plains_bison": {
+"name": "Präriebison",
+"en": "Plains Bison",
+"dlow": 183.5,
+"dhigh": 192.9,
+"go": false
+},
+"prong_horn": {
+"name": "Prong Horn",
+"en": "Prong Horn",
+"dlow": 98.02,
+"dhigh": 105.447,
+"go": false
+},
+"puma": {
+"name": "Puma",
+"en": "Puma",
+"dlow": 39,
+"dhigh": 40.0,
+"go": false
+},
+"raccoon": {
+"name": "Raccoon",
+"en": "Raccoon",
+"dlow": 12,
+"dhigh": 13.0,
+"go": false
+},
+"raccoon_dog": {
+"name": "Raccoon Dog",
+"en": "Raccoon Dog",
+"dlow": 9.29,
+"dhigh": 10.0,
+"go": false
+},
+"red_deer": {
+"name": "Rothirsch",
+"en": "Red Deer",
+"dlow": 251.07,
+"dhigh": 274.015,
+"go": true
+},
+"red_fox": {
+"name": "Rotfuchs",
+"en": "Red Fox",
+"dlow": 14.05,
+"dhigh": 15.4,
+"go": true
+},
+"reindeer": {
+"name": "Rentier",
+"en": "Reindeer",
+"dlow": 430.23,
+"dhigh": 469.903,
+"go": false
+},
+"rio_grande_turkey": {
+"name": "Rio Grande Turkey",
+"en": "Rio Grande Turkey",
+"dlow": 4.62,
+"dhigh": 4.8,
+"go": false
+},
+"rock_ptarmigan": {
+"name": "Rock Ptarmigan",
+"en": "Rock Ptarmigan",
+"dlow": 709,
+"dhigh": 740.0,
+"go": false
+},
+"rockymountain_elk": {
+"name": "Rocky-Mountain-Wapiti",
+"en": "Rockymountain Elk",
+"dlow": 481.41,
+"dhigh": 524.777,
+"go": false
+},
+"roe_deer": {
+"name": "Reh",
+"en": "Roe Deer",
+"dlow": 81.86,
+"dhigh": 87.697,
+"go": true
+},
+"ronda_ibex": {
+"name": "Ronda Ibex",
+"en": "Ronda Ibex",
+"dlow": 107.98,
+"dhigh": 113.517,
+"go": false
+},
+"roosevelt_elk": {
+"name": "Roosevelt-Wapiti",
+"en": "Roosevelt Elk",
+"dlow": 380.84,
+"dhigh": 416.861,
+"go": false
+},
+"scrub_hare": {
+"name": "Scrub Hare",
+"en": "Scrub Hare",
+"dlow": 5.37,
+"dhigh": 5.8,
+"go": false
+},
+"siberian_musk_deer": {
+"name": "Siberian Musk Deer",
+"en": "Siberian Musk Deer",
+"dlow": 249,
+"dhigh": 276.0,
+"go": false
+},
+"sidestriped_jackal": {
+"name": "Sidestriped Jackal",
+"en": "Sidestriped Jackal",
+"dlow": 29.1,
+"dhigh": 30.865,
+"go": false
+},
+"sika_deer": {
+"name": "Sikahirsch",
+"en": "Sika Deer",
+"dlow": 198.74,
+"dhigh": 219.524,
+"go": false
+},
+"southeastern_ibex": {
+"name": "Southeastern Ibex",
+"en": "Southeastern Ibex",
+"dlow": 89.68,
+"dhigh": 95.387,
+"go": false
+},
+"springbok": {
+"name": "Springbok",
+"en": "Springbok",
+"dlow": 78.55,
+"dhigh": 84.57,
+"go": false
+},
+"tufted_duck": {
+"name": "Tufted Duck",
+"en": "Tufted Duck",
+"dlow": 963,
+"dhigh": 1000.0,
+"go": false
+},
+"tundra_bean_goose": {
+"name": "Tundra Bean Goose",
+"en": "Tundra Bean Goose",
+"dlow": 3.16,
+"dhigh": 3.3,
+"go": false
+},
+"warthog": {
+"name": "Warthog",
+"en": "Warthog",
+"dlow": 58.19,
+"dhigh": 63.0,
+"go": false
+},
+"water_buffalo": {
+"name": "Water Buffalo",
+"en": "Water Buffalo",
+"dlow": 167.54,
+"dhigh": 179.439,
+"go": false
+},
+"western_capercaillie": {
+"name": "Auerhuhn",
+"en": "Western Capercaillie",
+"dlow": 4.64,
+"dhigh": 5.0,
+"go": false
+},
+"whitetail_deer": {
+"name": "Weißwedelhirsch",
+"en": "Whitetail Deer",
+"dlow": 255.09,
+"dhigh": 275.535,
+"go": true
+},
+"wild_boar": {
+"name": "Wildschwein",
+"en": "Wild Boar",
+"dlow": 144.25,
+"dhigh": 159.5,
+"go": true
+},
+"wild_hog": {
+"name": "Wild Hog",
+"en": "Wild Hog",
+"dlow": null,
+"dhigh": null,
+"go": false
+},
+"wild_turkey": {
+"name": "Truthahn",
+"en": "Wild Turkey",
+"dlow": 4.62,
+"dhigh": 4.8,
+"go": false
+},
+"willow_ptarmigan": {
+"name": "Willow Ptarmigan",
+"en": "Willow Ptarmigan",
+"dlow": 772,
+"dhigh": 810.0,
+"go": false
+},
+"hog_deer": {
+"name": "Schweinshirsch",
+"en": "Hog Deer",
+"dlow": 108.68,
+"dhigh": 117.15,
+"go": false
+},
+"magpie_goose": {
+"name": "Magpie Goose",
+"en": "Magpie Goose",
+"dlow": 3.85,
+"dhigh": 4.0,
+"go": false
+},
+"eastern_grey_kangaroo": {
+"name": "Eastern Kangaroo",
+"en": "Eastern Kangaroo",
+"dlow": 492.0,
+"dhigh": 530.0,
+"go": false
+},
+"sambar": {
+"name": "Sambar Deer",
+"en": "Sambar Deer",
+"dlow": 166.43,
+"dhigh": 180.51,
+"go": false
+},
+"banteng": {
+"name": "Banteng",
+"en": "Banteng",
+"dlow": 137.0,
+"dhigh": 146.32,
+"go": false
+},
+"saltwater_crocodile": {
+"name": "Saltwater Crocodile",
+"en": "Saltwater Crocodile",
+"dlow": 1015.0,
+"dhigh": 1100.0,
+"go": false
+},
+"stubble_quail": {
+"name": "Stubble Quail",
+"en": "Stubble Quail",
+"dlow": 238.0,
+"dhigh": 250.0,
+"go": false
+},
+"javan_rusa": {
+"name": "Javan Rusa",
+"en": "Javan Rusa",
+"dlow": 148.78,
+"dhigh": 160.81,
+"go": false
+},
+"tahr": {
+"name": "Tahr",
+"en": "Tahr",
+"dlow": null,
+"dhigh": null,
+"go": true
+},
+"jaguar": {
+"name": "Jaguar",
+"en": "Jaguar",
+"dlow": null,
+"dhigh": null,
+"go": true
+}
+}

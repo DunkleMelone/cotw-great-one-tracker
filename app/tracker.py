@@ -1,0 +1,570 @@
+"""
+Great One Tracker – theHunter: Call of the Wild
+------------------------------------------------
+Überwacht den Spielstand (hunting_log_adf) und trägt jeden aufgebrochenen
+Abschuss automatisch in den passenden Grind ein. Nur Python-Standardbibliothek.
+
+Start:  python tracker.py      (oder "Tracker starten.bat")
+UI:     http://127.0.0.1:8765
+"""
+import json, os, struct, sys, threading, time, uuid, zlib, shutil, subprocess, webbrowser
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+
+PORT = int(os.environ.get("COTW_TRACKER_PORT", 8765))
+APP_DIR = Path(__file__).resolve().parent
+DATA_DIR = Path(os.environ.get("COTW_TRACKER_DATA") or (APP_DIR.parent / "daten"))
+DATA_FILE = DATA_DIR / "tracker_data.json"
+UI_FILE = APP_DIR / "ui.html"
+SPECIES = json.loads((APP_DIR / "species.json").read_text(encoding="utf-8"))
+POLL_SECONDS = 2.0
+
+# Reservat-Index -> Name (Index der Dateien adf_fog_of_war_data_faster_N / found_icons_N)
+RESERVES = {0: "Hirschfelden", 1: "Layton Lake District", 2: "Medved-Taiga", 3: "Vurhonga Savanna",
+            4: "Parque Fernando", 6: "Yukon Valley", 8: "Cuatro Colinas", 9: "Silver Ridge Peaks",
+            10: "Te Awaroa", 11: "Rancho del Arroyo", 12: "Mississippi Acres", 13: "Revontuli Coast",
+            14: "New England Mountains", 16: "Emerald Coast"}
+MEDALS = {0: "diamond", 1: "gold", 2: "silver", 3: "bronze", 4: "none"}
+
+
+# ---------------------------------------------------------------- Jenkins lookup3
+def _rot(x, k):
+    return ((x << k) | (x >> (32 - k))) & 0xFFFFFFFF
+
+
+def hashlittle(data: bytes, initval: int = 0) -> int:
+    M = 0xFFFFFFFF
+    length = len(data)
+    a = b = c = (0xDEADBEEF + length + initval) & M
+    i = 0
+    while length > 12:
+        a = (a + int.from_bytes(data[i:i + 4], "little")) & M
+        b = (b + int.from_bytes(data[i + 4:i + 8], "little")) & M
+        c = (c + int.from_bytes(data[i + 8:i + 12], "little")) & M
+        a = (a - c) & M; a ^= _rot(c, 4); c = (c + b) & M
+        b = (b - a) & M; b ^= _rot(a, 6); a = (a + c) & M
+        c = (c - b) & M; c ^= _rot(b, 8); b = (b + a) & M
+        a = (a - c) & M; a ^= _rot(c, 16); c = (c + b) & M
+        b = (b - a) & M; b ^= _rot(a, 19); a = (a + c) & M
+        c = (c - b) & M; c ^= _rot(b, 4); b = (b + a) & M
+        i += 12; length -= 12
+    if length == 0:
+        return c
+    t = data[i:] + b"\0" * 12
+    a = (a + int.from_bytes(t[0:4], "little")) & M
+    b = (b + int.from_bytes(t[4:8], "little")) & M
+    c = (c + int.from_bytes(t[8:12], "little")) & M
+    c ^= b; c = (c - _rot(b, 14)) & M
+    a ^= c; a = (a - _rot(c, 11)) & M
+    b ^= a; b = (b - _rot(a, 25)) & M
+    c ^= b; c = (c - _rot(b, 16)) & M
+    a ^= c; a = (a - _rot(c, 4)) & M
+    b ^= a; b = (b - _rot(a, 14)) & M
+    c ^= b; c = (c - _rot(b, 24)) & M
+    return c
+
+
+# Hash -> Art-Schlüssel. Die HarvestHistory nutzt "animal_<name ohne _>_name",
+# die Top-Liste den reinen Schlüssel.
+SPECIES_BY_HASH = {}
+for _k in SPECIES:
+    SPECIES_BY_HASH[hashlittle(f"animal_{_k.replace('_', '')}_name".encode())] = _k
+    SPECIES_BY_HASH[hashlittle(_k.encode())] = _k
+
+
+# ---------------------------------------------------------------- ADF-Parser
+PRIM = {0x0CA2821D: ("B", 1), 0x580D0A62: ("b", 1), 0x86D152BD: ("H", 2), 0xD13FCF93: ("h", 2),
+        0x075E4E4F: ("I", 4), 0x192FE633: ("i", 4), 0xA139E01F: ("Q", 8), 0xAF41354F: ("q", 8),
+        0x7515A207: ("f", 4), 0xC609F663: ("d", 8)}
+
+
+def read_adf(path: Path):
+    raw = path.read_bytes()
+    d = zlib.decompress(raw[32:]) if raw[:4] == b"SAVE" else raw
+    a = d[d.find(b" FDA"):]
+    (_m, _v, inst_n, inst_off, td_n, td_off, _shn, _sho, nt_n, nt_off, _tot) = struct.unpack_from("<11I", a, 0)
+    lens = a[nt_off:nt_off + nt_n]
+    names, p = [], nt_off + nt_n
+    for L in lens:
+        names.append(a[p:p + L].decode("latin1")); p += L + 1
+    types, p = {}, td_off
+    for _ in range(td_n):
+        meta, size, _al, th, nidx, _fl, eth, elen = struct.unpack_from("<IIIIQIII", a, p); p += 36
+        cnt = struct.unpack_from("<I", a, p)[0]; p += 4
+        t = {"meta": meta, "size": size, "eth": eth, "elen": elen, "members": []}
+        if meta == 1:
+            for _ in range(cnt):
+                mn, mth, _mal, moff, _mfl, _md = struct.unpack_from("<QIIIIQ", a, p); p += 32
+                t["members"].append((names[mn], mth, moff & 0xFFFFFF))
+        elif meta == 8:
+            p += cnt * 12
+        types[th] = t
+
+    def esize(th):
+        return PRIM[th][1] if th in PRIM else types[th]["size"]
+
+    def rd(base, th, off):
+        if th in PRIM:
+            return struct.unpack_from("<" + PRIM[th][0], a, base + off)[0]
+        t = types.get(th)
+        if t is None:
+            return None
+        if t["meta"] == 1:
+            return {n: rd(base, mth, off + mo) for n, mth, mo in t["members"]}
+        if t["meta"] == 3:
+            ao, _f, cnt = struct.unpack_from("<IIQ", a, base + off)
+            return [rd(base, t["eth"], ao + i * esize(t["eth"])) for i in range(cnt)]
+        if t["meta"] == 4:
+            return [rd(base, t["eth"], off + i * esize(t["eth"])) for i in range(t["elen"])]
+        if t["meta"] == 9:
+            return struct.unpack_from("<I", a, base + off)[0]
+        return None
+
+    nh, th, off, size, nidx = struct.unpack_from("<IIIIQ", a, inst_off)
+    return rd(off, th, 0)
+
+
+# ---------------------------------------------------------------- Spielstand finden
+def candidate_save_roots():
+    home = Path(os.environ.get("USERPROFILE", Path.home()))
+    roots = [home / "Documents", home / "OneDrive" / "Documents", home / "OneDrive" / "Dokumente", home / "Dokumente"]
+    return [r / "Avalanche Studios" / "COTW" / "Saves" for r in roots]
+
+
+def find_save_dir():
+    best, best_t = None, 0
+    for root in candidate_save_roots():
+        if not root.is_dir():
+            continue
+        for d in root.iterdir():
+            f = d / "hunting_log_adf"
+            if f.is_file() and f.stat().st_mtime > best_t:
+                best, best_t = d, f.stat().st_mtime
+    return best
+
+
+def guess_reserve(save_dir: Path):
+    best, best_t = None, 0
+    for f in save_dir.iterdir():
+        for prefix in ("adf_fog_of_war_data_faster_", "found_icons_", "animal_population_"):
+            if f.name.startswith(prefix):
+                try:
+                    idx = int(f.name[len(prefix):])
+                except ValueError:
+                    continue
+                t = f.stat().st_mtime
+                if t > best_t:
+                    best, best_t = idx, t
+    return best
+
+
+# ---------------------------------------------------------------- Datenhaltung
+def blank_db():
+    return {"version": 2, "grinds": [], "unassigned": [], "customSpecies": {}, "selected": None,
+            "labels": {"species": {}, "fur": {}, "reserve": {}},
+            "seen": [], "events": [], "settings": {"saveDir": "", "autoStart": False}}
+
+
+class Store:
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.rev = 0
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        if DATA_FILE.exists():
+            try:
+                self.db = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+                shutil.copy2(DATA_FILE, DATA_DIR / "tracker_data.backup.json")
+            except Exception:
+                broken = DATA_DIR / f"tracker_data.defekt-{int(time.time())}.json"
+                shutil.copy2(DATA_FILE, broken)
+                print(f"!! Datendatei defekt, gesichert als {broken.name}")
+                self.db = blank_db()
+        else:
+            self.db = blank_db()
+        base = blank_db()
+        for k, v in base.items():
+            self.db.setdefault(k, v)
+        for k, v in base["labels"].items():
+            self.db["labels"].setdefault(k, v)
+        for k, v in base["settings"].items():
+            self.db["settings"].setdefault(k, v)
+
+    def save(self):
+        self.rev += 1
+        tmp = DATA_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.db, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, DATA_FILE)
+
+
+store = Store()
+status = {"saveDir": None, "lastRead": None, "lastError": None, "reserveIdx": None, "watching": False}
+
+
+# ---------------------------------------------------------------- Arten-Helfer
+def species_key_for_hash(h: int) -> str:
+    alias = store.db["labels"]["species"].get(str(h))
+    if alias:
+        return alias
+    return SPECIES_BY_HASH.get(h, f"h:{h}")
+
+
+def species_info(key: str):
+    if key in SPECIES:
+        return SPECIES[key]
+    if key in store.db["customSpecies"]:
+        return store.db["customSpecies"][key]
+    return None
+
+
+def classify(key: str, score: float, medal: int):
+    """-> (diamond, great_one)"""
+    info = species_info(key) or {}
+    dlow, dhigh = info.get("dlow"), info.get("dhigh")
+    diamond = medal == 0 or (dlow is not None and score >= dlow)
+    great_one = bool(info.get("go")) and dhigh is not None and score > dhigh + 0.01
+    return diamond or great_one, great_one
+
+
+def add_event(kind, text, grind_id=None):
+    db = store.db
+    eid = (db["events"][-1]["id"] + 1) if db["events"] else 1
+    db["events"].append({"id": eid, "t": int(time.time() * 1000), "type": kind, "text": text, "grind": grind_id})
+    db["events"] = db["events"][-50:]
+
+
+def species_name(key):
+    info = species_info(key)
+    return info["name"] if info else f"Unbekannte Art #{key[2:]}" if key.startswith("h:") else key
+
+
+# ---------------------------------------------------------------- Watcher
+def entry_key(e):
+    return f"{e['Timestamp']}:{e['SpeciesName']}:{e['Score']:.4f}"
+
+
+def process_harvests(entries, first_run):
+    db = store.db
+    seen = set(db["seen"])
+    new = [e for e in entries if entry_key(e) not in seen]
+    if not new:
+        return
+    db["seen"] = (db["seen"] + [entry_key(e) for e in new])[-500:]
+    if first_run and not db.get("initialized"):
+        # Beim allerersten Start alte Abschüsse nicht importieren.
+        db["initialized"] = True
+        store.save()
+        return
+    db["initialized"] = True
+    new.sort(key=lambda e: e["Timestamp"])
+    for e in new:
+        key = species_key_for_hash(e["SpeciesName"])
+        score = round(float(e["Score"]), 3)
+        medal = e["TrophyScore"]
+        diamond, great_one = classify(key, score, medal)
+        fur = db["labels"]["fur"].get(str(e["VariationName"])) or {}
+        kill = {"t": e["Timestamp"] * 1000, "g": "?", "d": diamond, "r": bool(fur.get("rare")), "go": great_one,
+                "s": score, "n": "", "auto": True, "medal": MEDALS.get(medal, "none"),
+                "sp": e["SpeciesName"], "var": e["VariationName"], "reg": e["RegionName"]}
+        grind = pick_grind(key)
+        if grind is None and db["settings"].get("autoStart"):
+            grind = new_grind(key, RESERVES.get(status["reserveIdx"], ""))
+        if grind is not None:
+            grind["kills"].append(kill)
+            if great_one:
+                add_event("go", f"👑 GREAT ONE! {species_name(key)} mit {score} Punkten", grind["id"])
+            elif diamond:
+                add_event("diamond", f"💎 Diamant: {species_name(key)} ({score})", grind["id"])
+            else:
+                add_event("kill", f"+1 {species_name(key)} ({score})", grind["id"])
+        else:
+            kill["species"] = key
+            db["unassigned"].append(kill)
+            db["unassigned"] = db["unassigned"][-300:]
+            add_event("unassigned", f"{species_name(key)} erlegt – kein aktiver Grind", None)
+    store.save()
+
+
+def pick_grind(key):
+    db = store.db
+    act = [g for g in db["grinds"] if not g.get("end") and g["species"] == key]
+    if not act:
+        return None
+    for g in act:
+        if g["id"] == db["selected"]:
+            return g
+    return max(act, key=lambda g: g["start"])
+
+
+def watcher():
+    last_sig = None
+    first = True
+    while True:
+        try:
+            custom = store.db["settings"].get("saveDir")
+            save_dir = Path(custom) if custom else find_save_dir()
+            status["saveDir"] = str(save_dir) if save_dir else None
+            if not save_dir or not (save_dir / "hunting_log_adf").is_file():
+                status["watching"] = False
+                status["lastError"] = "Spielstand nicht gefunden"
+            else:
+                status["watching"] = True
+                f = save_dir / "hunting_log_adf"
+                st = f.stat()
+                sig = (st.st_mtime_ns, st.st_size)
+                if sig != last_sig:
+                    time.sleep(0.4)  # Spiel fertig schreiben lassen
+                    log = read_adf(f)
+                    with store.lock:
+                        idx = guess_reserve(save_dir)
+                        if idx != status["reserveIdx"]:
+                            status["reserveIdx"] = idx
+                            store.rev += 1
+                        process_harvests(log.get("HarvestHistory") or [], first)
+                    last_sig = sig
+                    first = False
+                    status["lastRead"] = int(time.time() * 1000)
+                    status["lastError"] = None
+        except Exception as ex:  # z. B. Datei wird gerade geschrieben
+            status["lastError"] = f"{type(ex).__name__}: {ex}"
+        time.sleep(POLL_SECONDS)
+
+
+# ---------------------------------------------------------------- Aktionen
+def find_grind(gid):
+    return next((g for g in store.db["grinds"] if g["id"] == gid), None)
+
+
+def new_grind(species, reserve, start_kills=0):
+    g = {"id": uuid.uuid4().hex[:10], "species": species, "reserve": reserve, "start": int(time.time() * 1000),
+         "end": None, "kills": []}
+    for _ in range(min(int(start_kills or 0), 100000)):
+        g["kills"].append({"t": g["start"], "g": "?", "d": False, "r": False, "go": False, "bulk": True})
+    store.db["grinds"].append(g)
+    store.db["selected"] = g["id"]
+    return g
+
+
+def do_action(p):
+    db = store.db
+    a = p.get("action")
+    g = find_grind(p.get("id")) if p.get("id") else None
+    now = int(time.time() * 1000)
+    if a == "new_grind":
+        new_grind(p["species"], p.get("reserve", ""), p.get("startKills", 0))
+    elif a == "edit_grind" and g:
+        g["species"], g["reserve"] = p["species"], p.get("reserve", "")
+    elif a == "end_grind" and g:
+        g["end"] = now
+        if db["selected"] == g["id"]:
+            db["selected"] = None
+    elif a == "reopen_grind" and g:
+        g["end"] = None; db["selected"] = g["id"]
+    elif a == "delete_grind" and g:
+        db["grinds"].remove(g)
+    elif a == "select":
+        db["selected"] = p.get("id")
+    elif a == "add_kill" and g:
+        t = p["type"]
+        k = {"t": now, "g": "?", "d": False, "r": False, "go": False}
+        if t == "m": k["g"] = "m"
+        if t == "f": k["g"] = "f"
+        if t == "d": k.update(g="m", d=True)
+        if t == "r": k["r"] = True
+        if t == "go":
+            k.update(g="m", d=True, go=True, s=p.get("score"), n=p.get("note", ""))
+            if p.get("end"):
+                g["end"] = now; db["selected"] = None
+        g["kills"].append(k)
+    elif a == "undo" and g and g["kills"]:
+        g["kills"].pop()
+    elif a == "bulk" and g:
+        n = max(0, min(int(p.get("n", 0)), 100000))
+        g["kills"].extend({"t": now, "g": p.get("g", "?"), "d": False, "r": False, "go": False, "bulk": True} for _ in range(n))
+    elif a == "edit_kill" and g:
+        k = g["kills"][int(p["index"])]
+        for f in ("g", "d", "r", "go", "s", "n"):
+            if f in p["patch"]:
+                k[f] = p["patch"][f]
+    elif a == "delete_kill" and g:
+        del g["kills"][int(p["index"])]
+    elif a == "label_species":
+        h, target = str(p["hash"]), p["species"]
+        if p.get("newName"):
+            target = "c:" + p["newName"].strip()
+            db["customSpecies"].setdefault(target, {"name": p["newName"].strip(), "dlow": None, "dhigh": None,
+                                                    "go": bool(p.get("go"))})
+        db["labels"]["species"][h] = target
+        old = f"h:{h}"
+        for gg in db["grinds"]:
+            if gg["species"] == old:
+                gg["species"] = target
+        for k in db["unassigned"]:
+            if k.get("species") == old:
+                k["species"] = target
+    elif a == "label_fur":
+        h = str(p["hash"])
+        db["labels"]["fur"][h] = {"name": p.get("name", ""), "rare": bool(p.get("rare"))}
+        for gg in db["grinds"]:
+            for k in gg["kills"]:
+                if str(k.get("var")) == h:
+                    k["r"] = bool(p.get("rare"))
+    elif a == "add_custom_species":
+        name = p["name"].strip()
+        if name:
+            db["customSpecies"]["c:" + name] = {"name": name, "dlow": None, "dhigh": None, "go": True}
+    elif a == "remove_custom_species":
+        db["customSpecies"].pop(p["key"], None)
+    elif a == "unassigned_to_grind":
+        sp = p["species"]
+        moved = [k for k in db["unassigned"] if k.get("species") == sp]
+        db["unassigned"] = [k for k in db["unassigned"] if k.get("species") != sp]
+        tgt = find_grind(p.get("target")) if p.get("target") else new_grind(sp, RESERVES.get(status["reserveIdx"], ""))
+        for k in moved:
+            k.pop("species", None)
+        tgt["kills"].extend(moved)
+        tgt["kills"].sort(key=lambda k: k["t"])
+        db["selected"] = tgt["id"]
+    elif a == "clear_unassigned":
+        db["unassigned"] = []
+    elif a == "settings":
+        db["settings"].update({k: v for k, v in p.get("settings", {}).items() if k in ("saveDir", "autoStart")})
+    elif a == "import":
+        data = p["data"]
+        if not isinstance(data.get("grinds"), list):
+            raise ValueError("Ungültige Datei")
+        if data.get("version", 1) < 2:
+            data = migrate_v1(data)
+        fresh = blank_db()
+        fresh.update(data)
+        fresh["seen"] = db["seen"]; fresh["initialized"] = True
+        store.db = fresh
+    elif a == "reset":
+        seen = db["seen"]
+        store.db = blank_db(); store.db["seen"] = seen; store.db["initialized"] = True
+    else:
+        raise ValueError(f"Unbekannte Aktion: {a}")
+    store.save()
+
+
+V1_NAMES = {"Weißwedelhirsch": "whitetail_deer", "Rothirsch": "red_deer", "Elch": "moose", "Damhirsch": "fallow_deer",
+            "Schwarzbär": "black_bear", "Maultierhirsch": "mule_deer", "Rotfuchs": "red_fox", "Jagdfasan": "pheasant",
+            "Tahr": "tahr", "Grauwolf": "gray_wolf", "Reh": "roe_deer", "Wildschwein": "wild_boar", "Jaguar": "jaguar"}
+
+
+def migrate_v1(old):
+    """Import aus der ersten (reinen Browser-)Version."""
+    new = blank_db()
+    for g in old.get("grinds", []):
+        name = g.get("species", "").split(" (")[0]
+        key = V1_NAMES.get(name)
+        if not key:
+            key = "c:" + name
+            new["customSpecies"][key] = {"name": name, "dlow": None, "dhigh": None, "go": True}
+        g["species"] = key
+        new["grinds"].append(g)
+    for name in old.get("customSpecies", []):
+        new["customSpecies"].setdefault("c:" + name, {"name": name, "dlow": None, "dhigh": None, "go": True})
+    return new
+
+
+# ---------------------------------------------------------------- HTTP
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8"):
+        data = body if isinstance(body, bytes) else body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path in ("/", "/index.html"):
+            return self._send(200, UI_FILE.read_bytes(), "text/html; charset=utf-8")
+        if self.path.startswith("/api/state"):
+            since = self.path.partition("since=")[2]
+            with store.lock:
+                if since and since == str(store.rev):
+                    return self._send(200, json.dumps({"rev": store.rev, "unchanged": True}))
+                st = dict(status)
+                st["reserve"] = RESERVES.get(st["reserveIdx"]) if st["reserveIdx"] is not None else None
+                body = json.dumps({"rev": store.rev, "db": store.db, "status": st,
+                                   "species": SPECIES}, ensure_ascii=False)
+            return self._send(200, body)
+        if self.path == "/api/status":
+            return self._send(200, json.dumps(status))
+        self._send(404, '{"error":"not found"}')
+
+    def do_POST(self):
+        # Schutz gegen Anfragen fremder Webseiten: eigener Header erzwingt CORS-Preflight
+        if self.path != "/api/action" or self.headers.get("X-Tracker") != "1":
+            return self._send(403, '{"error":"forbidden"}')
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            payload = json.loads(self.rfile.read(n) or b"{}")
+            with store.lock:
+                do_action(payload)
+                rev = store.rev
+            self._send(200, json.dumps({"ok": True, "rev": rev}))
+        except Exception as ex:
+            self._send(400, json.dumps({"ok": False, "error": str(ex)}))
+
+
+def open_app_window(url):
+    """Öffnet die UI als eigenes App-Fenster (Chromium-Browser mit --app), sonst im Standardbrowser."""
+    cands = []
+    try:
+        import winreg
+        for exe_name in ("msedge.exe", "chrome.exe", "brave.exe"):
+            for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+                try:
+                    with winreg.OpenKey(hive, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe_name}") as k:
+                        cands.append(Path(winreg.QueryValue(k, None).strip('"')))
+                except OSError:
+                    pass
+    except ImportError:
+        pass
+    cands += [
+        Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft/Edge/Application/msedge.exe",
+        Path(os.environ.get("ProgramFiles", "")) / "Microsoft/Edge/Application/msedge.exe",
+        Path(os.environ.get("ProgramFiles", "")) / "Google/Chrome/Application/chrome.exe",
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Google/Chrome/Application/chrome.exe",
+        Path(os.environ.get("ProgramFiles", "")) / "BraveSoftware/Brave-Browser/Application/brave.exe",
+    ]
+    for exe in cands:
+        if exe.is_file():
+            try:
+                subprocess.Popen([str(exe), f"--app={url}", "--window-size=1200,900"])
+                return
+            except OSError:
+                pass
+    webbrowser.open(url)
+
+
+def main():
+    url = f"http://127.0.0.1:{PORT}"
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError:
+        print("Tracker läuft bereits – öffne Fenster.")
+        open_app_window(url)
+        return
+    threading.Thread(target=watcher, daemon=True).start()
+    print("=" * 56)
+    print("  Great One Tracker läuft:", url)
+    print("  Daten:", DATA_FILE)
+    print("  Dieses Fenster offen lassen. Beenden mit Strg+C.")
+    print("=" * 56)
+    if "--no-window" not in sys.argv:
+        open_app_window(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

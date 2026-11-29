@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Great One Tracker</title>
+<style>
+  :root {
+    --bg: #11140f; --panel: #1a1f17; --panel2: #222a1e; --line: #2f3a29;
+    --text: #e6e8df; --muted: #9aa38f; --accent: #d9a441; --accent2: #f0c46a;
+    --male: #5aa6e6; --female: #e67fa8; --diamond: #7fe0e6; --rare: #c79bf2; --go: #f2c94c;
+    --danger: #d9534f; --ok: #6fbf73;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; color: var(--accent2); letter-spacing: .5px; }
+  .live { font-size: 12px; display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); }
+  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { opacity: .5; } }
+  nav { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+  button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); color: #1b1606; border-color: var(--accent); font-weight: 600; }
+  button.danger { border-color: var(--danger); color: #f3b1af; }
+  button.small { padding: 3px 8px; font-size: 12px; }
+  nav button.active { background: var(--accent); color: #1b1606; border-color: var(--accent); }
+  input, select, textarea { font: inherit; color: var(--text); background: #0d100b; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  main { padding: 20px; max-width: 1300px; margin: 0 auto; }
+  .layout { display: grid; grid-template-columns: 280px 1fr; gap: 20px; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  .grind-item { display: block; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 8px; }
+  .grind-item.sel { border-color: var(--accent); background: #2a2a17; }
+  .grind-item .name { font-weight: 600; }
+  .grind-item .sub { font-size: 12px; color: var(--muted); }
+  .grind-item .cnt { float: right; font-weight: 700; color: var(--accent2); }
+  .empty { color: var(--muted); text-align: center; padding: 26px 10px; }
+  .counter { text-align: center; padding: 10px 0 4px; }
+  .counter .big { font-size: 84px; font-weight: 800; line-height: 1; color: var(--accent2); font-variant-numeric: tabular-nums; }
+  .counter .lbl { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .title-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .title-row h3 { margin: 0; font-size: 22px; }
+  .title-row .res { color: var(--muted); }
+  .title-row .actions { margin-left: auto; display: flex; gap: 6px; }
+  .kill-btns { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 18px 0 10px; }
+  @media (max-width: 640px) { .kill-btns { grid-template-columns: repeat(2, 1fr); } }
+  .kbtn { padding: 16px 8px; font-size: 15px; font-weight: 700; border-width: 2px; border-radius: 12px; }
+  .kbtn:active { transform: scale(.96); }
+  .kbtn small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .kbtn.m { border-color: var(--male); } .kbtn.f { border-color: var(--female); }
+  .kbtn.d { border-color: var(--diamond); } .kbtn.r { border-color: var(--rare); }
+  .kbtn.g { border-color: var(--go); background: #3a3214; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 16px; }
+  .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .stat .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 10px; margin-right: 3px; border: 1px solid; cursor: pointer; user-select: none; opacity: .3; }
+  .tag.on { opacity: 1; }
+  .tag.m { color: var(--male); } .tag.f { color: var(--female); } .tag.d { color: var(--diamond); }
+  .tag.r { color: var(--rare); } .tag.go { color: var(--go); }
+  .badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 8px; background: #23402a; color: #9be3a2; margin-left: 4px; vertical-align: middle; }
+  .medal { font-size: 12px; }
+  .fur { font-size: 12px; color: var(--muted); cursor: pointer; border-bottom: 1px dotted var(--muted); }
+  .fur.named { color: var(--text); }
+  .kill-list { max-height: 420px; overflow: auto; }
+  .kill-list input.score { width: 82px; padding: 3px 6px; }
+  .kill-list input.note { width: 100%; min-width: 110px; padding: 3px 6px; }
+  .rowgo td { background: #2e2810; }
+  .rownew td { animation: newrow 2.5s; }
+  @keyframes newrow { from { background: #2f4a2a; } }
+  .x { background: none; border: none; color: var(--muted); padding: 2px 6px; }
+  .x:hover { color: var(--danger); }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; width: 100%; max-width: 460px; }
+  .modal h3 { margin: 0 0 14px; color: var(--accent2); }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+  .field input, .field select { color: var(--text); }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-bottom: 12px; }
+  .modal .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 10px; text-align: center; }
+  kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 11px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #1b1606; padding: 10px 18px; border-radius: 10px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+  .toast.show { opacity: 1; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+  .bars { display: flex; flex-direction: column; gap: 6px; }
+  .bar-row { display: grid; grid-template-columns: 150px 1fr 60px; gap: 8px; align-items: center; font-size: 13px; }
+  .bar-track { background: var(--panel2); border-radius: 4px; height: 14px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--accent); border-radius: 4px; }
+  .muted { color: var(--muted); }
+  .section { margin-bottom: 20px; }
+  .flash { animation: flash .4s; }
+  @keyframes flash { from { color: #fff; transform: scale(1.07); } to { transform: scale(1); } }
+  .banner { background: #2b2614; border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .banner .grow { flex: 1; }
+  .celebrate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: radial-gradient(circle, rgba(242,201,76,.35), rgba(0,0,0,.85)); z-index: 30; cursor: pointer; text-align: center; }
+  .celebrate.open { display: flex; }
+  .celebrate .crown { font-size: 120px; animation: bounce 1s infinite alternate; }
+  .celebrate .txt { font-size: 34px; font-weight: 800; color: var(--go); margin-top: 10px; padding: 0 16px; }
+  @keyframes bounce { to { transform: translateY(-18px) scale(1.05); } }
+  .offline { background: #4a1f1d; color: #f6c6c4; text-align: center; padding: 8px; font-size: 14px; display: none; }
+</style>
+</head>
+<body>
+<div class="offline" id="offline">Keine Verbindung zum Tracker-Dienst. Läuft „Tracker starten.bat“ noch?</div>
+<header>
+  <h1>👑 Great One Tracker</h1>
+  <div class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">verbinde …</span></div>
+  <nav>
+    <button data-view="grind" class="active">Grind</button>
+    <button data-view="stats">Statistik</button>
+    <button data-view="history">Verlauf</button>
+    <button data-view="settings">Einstellungen</button>
+  </nav>
+</header>
+
+<main>
+  <section id="view-grind">
+    <div id="unassignedBanner"></div>
+    <div class="layout">
+      <aside class="card">
+        <h2>Aktive Grinds</h2>
+        <div id="grindList"></div>
+        <button class="primary" style="width:100%" id="btnNewGrind">+ Neuer Grind</button>
+      </aside>
+      <div id="grindPanel"></div>
+    </div>
+  </section>
+  <section id="view-stats" hidden></section>
+  <section id="view-history" hidden></section>
+  <section id="view-settings" hidden></section>
+</main>
+
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
+<div class="celebrate" id="celebrate"><div class="crown">👑</div><div class="txt" id="celebrateTxt"></div><div class="muted" style="margin-top:14px">Klicken zum Schließen</div></div>
+<div class="toast" id="toast"></div>
+<datalist id="reserveList"></datalist>
+
+<script>
+(() => {
+  'use strict';
+  const RESERVES = ['Hirschfelden', 'Layton Lake District', 'Medved-Taiga', 'Vurhonga Savanna', 'Parque Fernando',
+    'Yukon Valley', 'Cuatro Colinas', 'Silver Ridge Peaks', 'Te Awaroa', 'Rancho del Arroyo', 'Mississippi Acres',
+    'Revontuli Coast', 'New England Mountains', 'Emerald Coast', 'Sundarpatan', 'Salzwiesen Park', 'Askiy Ridge'];
+  const MEDAL = { diamond: '💎', gold: '🥇', silver: '🥈', bronze: '🥉', none: '' };
+
+  let S = null;            // Serverzustand {db, status, species, rev}
+  let view = 'grind';
+  let lastEvent = null;    // höchste gesehene Event-ID
+  let newKillT = 0;
+  let pendingRender = false;
+
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtDate = t => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const fmtTime = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const fmtNum = n => (n ?? 0).toLocaleString('de-DE');
+  const fmtDur = ms => { const m = Math.floor(ms / 60000), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
+  let toastTimer;
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
+  $('#reserveList').innerHTML = RESERVES.map(r => `<option value="${esc(r)}">`).join('');
+
+  // ---------- Server ----------
+  async function poll() {
+    try {
+      const r = await fetch('/api/state' + (S ? '?since=' + S.rev : ''), { cache: 'no-store' });
+      const j = await r.json();
+      $('#offline').style.display = 'none';
+      if (!j.unchanged) { const first = !S; S = j; onData(first); }
+    } catch { $('#offline').style.display = 'block'; }
+  }
+  async function act(action, data = {}) {
+    try {
+      const r = await fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Tracker': '1' }, body: JSON.stringify({ action, ...data }) });
+      const j = await r.json();
+      if (!j.ok) toast('Fehler: ' + j.error);
+    } catch { toast('Tracker-Dienst nicht erreichbar'); }
+    await poll();
+  }
+  setInterval(poll, 1500);
+
+  function onData(first) {
+    const evs = S.db.events || [];
+    const maxId = evs.length ? evs[evs.length - 1].id : 0;
+    if (first) lastEvent = maxId;
+    else if (maxId > lastEvent) {
+      for (const e of evs.filter(e => e.id > lastEvent)) {
+        if (e.type === 'go') celebrate(e.text);
+        else toast(e.text);
+        if (e.grind) { newKillT = Date.now(); }
+      }
+      lastEvent = maxId;
+    }
+    renderLive();
+    render();
+  }
+
+  function renderLive() {
+    const st = S.status;
+    $('#liveDot').classList.toggle('on', !!st.watching && !st.lastError);
+    $('#liveTxt').textContent = st.watching
+      ? `Spielstand verbunden${st.reserve ? ' · zuletzt: ' + st.reserve : ''}${st.lastError ? ' · ⚠ ' + st.lastError : ''}`
+      : (st.lastError || 'Spielstand nicht gefunden');
+  }
+
+  function celebrate(text) { $('#celebrateTxt').textContent = text; $('#celebrate').classList.add('open'); }
+  $('#celebrate').onclick = () => $('#celebrate').classList.remove('open');
+
+  // ---------- Arten ----------
+  function spInfo(key) { return S.species[key] || S.db.customSpecies[key] || null; }
+  function spName(key) {
+    const i = spInfo(key);
+    if (i) return i.name;
+    if (String(key).startsWith('h:')) return `❓ Unbekannte Art #${key.slice(2)}`;
+    return key;
+  }
+  function speciesOptions(selected) {
+    const all = [...Object.entries(S.species), ...Object.entries(S.db.customSpecies)];
+    const go = all.filter(([, v]) => v.go).sort((a, b) => a[1].name.localeCompare(b[1].name));
+    const rest = all.filter(([, v]) => !v.go).sort((a, b) => a[1].name.localeCompare(b[1].name));
+    const opt = ([k, v]) => `<option value="${esc(k)}" ${k === selected ? 'selected' : ''}>${esc(v.name)}${v.en && v.en !== v.name ? ' (' + esc(v.en) + ')' : ''}</option>`;
+    let extra = '';
+    if (selected && !all.some(([k]) => k === selected)) extra = `<option value="${esc(selected)}" selected>${esc(spName(selected))}</option>`;
+    return `${extra}<optgroup label="Great-One-Arten">${go.map(opt).join('')}</optgroup><optgroup label="Weitere Arten">${rest.map(opt).join('')}</optgroup>`;
+  }
+  const furName = k => (S.db.labels.fur[String(k.var)] || {}).name;
+
+  // ---------- Navigation ----------
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+    view = b.dataset.view;
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
+    ['grind', 'stats', 'history', 'settings'].forEach(v => $('#view-' + v).hidden = v !== view);
+    render(true);
+  }));
+
+  function render(force) {
+    if (!S) return;
+    // Nicht neu zeichnen, während in ein Feld getippt wird
+    const ae = document.activeElement;
+    if (!force && ae && ['INPUT', 'SELECT', 'TEXTAREA'].includes(ae.tagName) && !modalOpen()) { pendingRender = true; return; }
+    if (modalOpen() && !force) { pendingRender = true; return; }
+    pendingRender = false;
+    if (view === 'grind') renderGrind();
+    if (view === 'stats') renderStats();
+    if (view === 'history') renderHistory();
+    if (view === 'settings') renderSettings();
+  }
+  document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender) render(); }, 50));
+
+  // ---------- Grind-Ansicht ----------
+  const active = () => S.db.grinds.filter(g => !g.end);
+  function selGrind() {
+    const act = active();
+    return act.find(g => g.id === S.db.selected) || act[act.length - 1] || null;
+  }
+  function stats(g) {
+    const k = g.kills;
+    let lastGo = -1; k.forEach((x, i) => { if (x.go) lastGo = i; });
+    const hourAgo = Date.now() - 3600000;
+    return {
+      total: k.length, sinceGo: k.length - lastGo - 1,
+      males: k.filter(x => x.g === 'm').length, females: k.filter(x => x.g === 'f').length,
+      diamonds: k.filter(x => x.d && !x.go).length, rares: k.filter(x => x.r).length, gos: k.filter(x => x.go).length,
+      auto: k.filter(x => x.auto).length, lastHour: k.filter(x => x.t >= hourAgo).length,
+      duration: (k.length ? k[k.length - 1].t : Date.now()) - g.start,
+    };
+  }
+
+  function renderUnassigned() {
+    const un = S.db.unassigned || [];
+    if (!un.length) { $('#unassignedBanner').innerHTML = ''; return; }
+    const by = {};
+    un.forEach(k => { (by[k.species] ||= []).push(k); });
+    $('#unassignedBanner').innerHTML = Object.entries(by).map(([sp, ks]) => `
+      <div class="banner">
+        <span class="grow">🎯 <b>${fmtNum(ks.length)}</b> erkannte Abschüsse <b>${esc(spName(sp))}</b> ohne aktiven Grind
+          <span class="muted">(zuletzt ${fmtTime(ks[ks.length - 1].t)})</span></span>
+        ${sp.startsWith('h:') ? `<button class="small" data-label="${esc(sp.slice(2))}">Art benennen</button>` : ''}
+        <button class="small primary" data-start="${esc(sp)}">Grind starten (inkl. dieser Kills)</button>
+        ${active().length ? `<select class="small" data-move="${esc(sp)}"><option value="">… zu Grind hinzufügen</option>${active().map(g => `<option value="${g.id}">${esc(spName(g.species))} – ${esc(g.reserve || '–')}</option>`).join('')}</select>` : ''}
+      </div>`).join('') + `<div style="text-align:right;margin:-6px 0 12px"><button class="small x" id="btnClearUn">Hinweise verwerfen ✕</button></div>`;
+    document.querySelectorAll('[data-start]').forEach(b => b.onclick = () => act('unassigned_to_grind', { species: b.dataset.start }));
+    document.querySelectorAll('[data-move]').forEach(s => s.onchange = () => s.value && act('unassigned_to_grind', { species: s.dataset.move, target: s.value }));
+    document.querySelectorAll('[data-label]').forEach(b => b.onclick = () => labelSpeciesModal(b.dataset.label));
+    $('#btnClearUn').onclick = () => confirm('Alle nicht zugeordneten Abschüsse verwerfen?') && act('clear_unassigned');
+  }
+
+  function renderGrind() {
+    renderUnassigned();
+    const act = active(), cur = selGrind();
+    $('#grindList').innerHTML = act.length ? act.map(g => {
+      const s = stats(g);
+      return `<button class="grind-item ${cur && g.id === cur.id ? 'sel' : ''}" data-id="${g.id}">
+        <span class="cnt">${fmtNum(s.sinceGo)}</span>
+        <div class="name">${esc(spName(g.species))}</div>
+        <div class="sub">${esc(g.reserve || '–')}${s.gos ? ` · 👑 ${s.gos}` : ''}</div></button>`;
+    }).join('') : `<div class="empty">Noch kein Grind.<br>Leg los! 🦌</div>`;
+    document.querySelectorAll('.grind-item').forEach(b => b.onclick = () => act_('select', { id: b.dataset.id }));
+
+    const p = $('#grindPanel');
+    const g = cur;
+    if (!g) {
+      p.innerHTML = `<div class="card empty">Starte einen Grind. Jeder Abschuss dieser Art, den du im Spiel <b>aufbrichst</b>, wird dann automatisch gezählt.</div>`;
+      return;
+    }
+    const s = stats(g);
+    const recent = g.kills.map((k, i) => ({ k, i })).reverse().slice(0, 200);
+    const unknown = g.species.startsWith('h:');
+    p.innerHTML = `
+      <div class="card section">
+        <div class="title-row">
+          <h3>${esc(spName(g.species))}</h3><span class="res">📍 ${esc(g.reserve || '–')}</span>
+          <div class="actions">
+            ${unknown ? `<button id="btnLabelSp">Art benennen</button>` : ''}
+            <button id="btnEditGrind" title="Bearbeiten">✏️</button>
+            <button id="btnEndGrind">Grind beenden</button>
+          </div>
+        </div>
+        <div class="counter">
+          <div class="big ${Date.now() - newKillT < 1500 ? 'flash' : ''}">${fmtNum(s.sinceGo)}</div>
+          <div class="lbl">${s.gos ? 'Kills seit dem letzten Great One' : 'Kills auf dem Weg zum Great One'}</div>
+        </div>
+        <div class="kill-btns">
+          <button class="kbtn m" data-k="m">♂ Bulle<small>M / 1</small></button>
+          <button class="kbtn f" data-k="f">♀ Weibchen<small>F / 2</small></button>
+          <button class="kbtn d" data-k="d">💎 Diamant<small>D / 3</small></button>
+          <button class="kbtn r" data-k="r">✨ Rare<small>R / 4</small></button>
+          <button class="kbtn g" data-k="go">👑 GREAT ONE<small>G</small></button>
+        </div>
+        <div class="toolbar">
+          <button id="btnUndo" ${g.kills.length ? '' : 'disabled'}>↶ Letzten Kill rückgängig <kbd>Z</kbd></button>
+          <button id="btnBulk">+ Mehrere Kills nachtragen</button>
+        </div>
+        <div class="hint">🔄 Aufgebrochene Abschüsse werden automatisch erkannt. Die Buttons sind für Kills, die du <b>nicht</b> aufbrichst.</div>
+        <div class="stats">
+          <div class="stat"><div class="v">${fmtNum(s.total)}</div><div class="k">Kills gesamt</div></div>
+          <div class="stat"><div class="v" style="color:var(--ok)">${fmtNum(s.auto)}</div><div class="k">🔄 automatisch erkannt</div></div>
+          <div class="stat"><div class="v" style="color:var(--diamond)">${fmtNum(s.diamonds)}</div><div class="k">💎 Diamanten</div></div>
+          <div class="stat"><div class="v" style="color:var(--rare)">${fmtNum(s.rares)}</div><div class="k">✨ Rares</div></div>
+          <div class="stat"><div class="v" style="color:var(--go)">${fmtNum(s.gos)}</div><div class="k">👑 Great Ones</div></div>
+          <div class="stat"><div class="v">${fmtNum(s.lastHour)}</div><div class="k">Kills letzte Stunde</div></div>
+          <div class="stat"><div class="v" style="color:var(--male)">${fmtNum(s.males)}</div><div class="k">♂ / <span style="color:var(--female)">♀ ${fmtNum(s.females)}</span></div></div>
+          <div class="stat"><div class="v" style="font-size:15px">${fmtDate(g.start)}</div><div class="k">Grind gestartet</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Letzte Kills ${g.kills.length > 200 ? '(neueste 200)' : ''}</h2>
+        ${g.kills.length ? `<div class="kill-list"><table>
+          <thead><tr><th class="num">#</th><th>Zeit</th><th>Merkmale</th><th>Punkte</th><th>Fell</th><th>Notiz</th><th></th></tr></thead>
+          <tbody>${recent.map(({ k, i }) => `
+            <tr class="${k.go ? 'rowgo' : ''} ${k.auto && i === g.kills.length - 1 && Date.now() - newKillT < 2500 ? 'rownew' : ''}" data-i="${i}">
+              <td class="num">${i + 1}</td>
+              <td class="muted" style="white-space:nowrap">${fmtTime(k.t)}${k.auto ? '<span class="badge" title="Automatisch aus dem Spielstand erkannt">auto</span>' : ''}</td>
+              <td style="white-space:nowrap">
+                <span class="tag m ${k.g === 'm' ? 'on' : ''}" data-t="m">♂</span><span class="tag f ${k.g === 'f' ? 'on' : ''}" data-t="f">♀</span><span class="tag d ${k.d ? 'on' : ''}" data-t="d">💎</span><span class="tag r ${k.r ? 'on' : ''}" data-t="r">✨</span><span class="tag go ${k.go ? 'on' : ''}" data-t="go">👑</span>
+              </td>
+              <td style="white-space:nowrap"><input class="score" type="number" step="0.001" value="${k.s ?? ''}" placeholder="–"> <span class="medal">${MEDAL[k.medal] || ''}</span></td>
+              <td>${k.var != null ? `<span class="fur ${furName(k) ? 'named' : ''}" data-var="${k.var}">${esc(furName(k) || 'benennen')}</span>` : ''}</td>
+              <td><input class="note" value="${esc(k.n || '')}"></td>
+              <td><button class="x" title="Löschen">✕</button></td>
+            </tr>`).join('')}</tbody></table></div>`
+        : `<div class="empty">Noch keine Kills. Geh jagen! Aufgebrochene Tiere erscheinen hier automatisch.</div>`}
+      </div>`;
+
+    p.querySelectorAll('.kbtn').forEach(b => b.onclick = () => addKill(b.dataset.k));
+    $('#btnUndo').onclick = undo;
+    $('#btnBulk').onclick = bulkModal;
+    $('#btnEndGrind').onclick = () => confirm(`Grind „${spName(g.species)}“ beenden?`) && act('end_grind', { id: g.id });
+    $('#btnEditGrind').onclick = () => grindModal(g);
+    if (unknown) $('#btnLabelSp').onclick = () => labelSpeciesModal(g.species.slice(2));
+    p.querySelectorAll('.kill-list tr[data-i]').forEach(tr => {
+      const i = +tr.dataset.i, k = g.kills[i];
+      tr.querySelectorAll('.tag').forEach(t => t.onclick = () => {
+        const f = t.dataset.t, patch = {};
+        if (f === 'm' || f === 'f') patch.g = k.g === f ? '?' : f; else patch[f] = !k[f];
+        act('edit_kill', { id: g.id, index: i, patch });
+      });
+      tr.querySelector('.score').onchange = e => act('edit_kill', { id: g.id, index: i, patch: { s: e.target.value === '' ? null : +e.target.value } });
+      tr.querySelector('.note').onchange = e => act('edit_kill', { id: g.id, index: i, patch: { n: e.target.value } });
+      tr.querySelector('.x').onclick = () => confirm('Diesen Kill löschen?') && act('delete_kill', { id: g.id, index: i });
+      const fur = tr.querySelector('.fur');
+      if (fur) fur.onclick = () => labelFurModal(fur.dataset.var);
+    });
+  }
+  const act_ = act;
+
+  function addKill(type) {
+    const g = selGrind();
+    if (!g) return toast('Erst einen Grind starten');
+    if (type === 'go') return goModal(g);
+    newKillT = Date.now();
+    act('add_kill', { id: g.id, type });
+    toast({ m: '♂ Bulle', f: '♀ Weibchen', d: '💎 Diamant', r: '✨ Rare' }[type] + ' +1');
+  }
+  function undo() { const g = selGrind(); if (g && g.kills.length) { act('undo', { id: g.id }); toast('Rückgängig'); } }
+
+  // ---------- Modals ----------
+  function openModal(html, onMount) {
+    $('#modal').innerHTML = html; $('#modalBg').classList.add('open');
+    onMount && onMount($('#modal'));
+    const f = $('#modal').querySelector('input,select'); f && f.focus();
+  }
+  function closeModal() { $('#modalBg').classList.remove('open'); render(true); }
+  const modalOpen = () => $('#modalBg').classList.contains('open');
+  $('#modalBg').addEventListener('mousedown', e => { if (e.target.id === 'modalBg') closeModal(); });
+
+  function grindModal(g) {
+    const edit = !!g;
+    openModal(`
+      <h3>${edit ? 'Grind bearbeiten' : 'Neuer Great-One-Grind'}</h3>
+      <label class="field">Tierart <select id="mSpecies">${speciesOptions(g ? g.species : 'red_deer')}</select></label>
+      <label class="field">Reservat <input id="mReserve" list="reserveList" value="${esc(g ? g.reserve : (S.status.reserve || ''))}" placeholder="z. B. Layton Lake District"></label>
+      ${edit ? '' : `<label class="field">Schon vorhandene Kills (optional) <input id="mStart" type="number" min="0" placeholder="0"></label>`}
+      <div class="btns"><button id="mCancel">Abbrechen</button><button class="primary" id="mOk">${edit ? 'Speichern' : 'Grind starten'}</button></div>`, m => {
+      m.querySelector('#mCancel').onclick = closeModal;
+      m.querySelector('#mOk').onclick = async () => {
+        const species = m.querySelector('#mSpecies').value, reserve = m.querySelector('#mReserve').value.trim();
+        closeModal();
+        if (edit) await act('edit_grind', { id: g.id, species, reserve });
+        else await act('new_grind', { species, reserve, startKills: +(m.querySelector('#mStart').value || 0) });
+      };
+    });
+  }
+
+  function goModal(g) {
+    const s = stats(g);
+    openModal(`
+      <h3>👑 GREAT ONE! Glückwunsch!</h3>
+      <p class="muted">Nach <b style="color:var(--accent2)">${fmtNum(s.sinceGo + 1)}</b> Kills · ${esc(spName(g.species))}</p>
+      <p class="muted" style="font-size:12px">Brichst du das Tier auf, wird es auch automatisch erkannt. Dann diesen Kill <b>nicht</b> zusätzlich eintragen.</p>
+      <label class="field">Fell / Variante <input id="mFur" placeholder="z. B. Fabled Spotted"></label>
+      <label class="field">Trophäenpunkte <input id="mScore" type="number" step="0.001"></label>
+      <label class="field">Notiz <input id="mNote" placeholder="Ort, Waffe …"></label>
+      <div class="btns"><button id="mCancel">Abbrechen</button><button id="mEnd">Speichern &amp; beenden</button><button class="primary" id="mGo">Speichern &amp; weiter grinden</button></div>`, m => {
+      const commit = end => {
+        const note = [m.querySelector('#mFur').value.trim(), m.querySelector('#mNote').value.trim()].filter(Boolean).join(' – ');
+        const sc = m.querySelector('#mScore').value;
+        closeModal();
+        act('add_kill', { id: g.id, type: 'go', score: sc === '' ? null : +sc, note, end });
+        celebrate(`👑 GREAT ONE! ${spName(g.species)}`);
+      };
+      m.querySelector('#mCancel').onclick = closeModal;
+      m.querySelector('#mGo').onclick = () => commit(false);
+      m.querySelector('#mEnd').onclick = () => commit(true);
+    });
+  }
+
+  function bulkModal() {
+    const g = selGrind();
+    openModal(`
+      <h3>Kills nachtragen</h3>
+      <label class="field">Anzahl <input id="mN" type="number" min="1" value="10"></label>
+      <label class="field">Geschlecht <select id="mG"><option value="?">unbekannt</option><option value="m">♂ Bullen</option><option value="f">♀ Weibchen</option></select></label>
+      <div class="btns"><button id="mCancel">Abbrechen</button><button class="primary" id="mOk">Hinzufügen</button></div>`, m => {
+      m.querySelector('#mCancel').onclick = closeModal;
+      m.querySelector('#mOk').onclick = () => {
+        const n = Math.floor(+m.querySelector('#mN').value || 0), gender = m.querySelector('#mG').value;
+        closeModal(); act('bulk', { id: g.id, n, g: gender }); toast(`+${n} Kills`);
+      };
+    });
+  }
+
+  function labelSpeciesModal(hash) {
+    openModal(`
+      <h3>Unbekannte Art benennen</h3>
+      <p class="muted" style="font-size:13px">Diese Art kennt der Tracker noch nicht (z. B. aus einem neuen DLC). Wähle sie aus oder lege sie neu an. Künftige Abschüsse werden dann richtig zugeordnet.</p>
+      <label class="field">Art <select id="mSp"><option value="__new">➕ Neue eigene Art …</option>${speciesOptions('')}</select></label>
+      <label class="field" id="newWrap">Name der neuen Art <input id="mNew" placeholder="z. B. Bengal-Tiger"></label>
+      <label class="check" id="goWrap"><input type="checkbox" id="mGoSp" checked> Art hat ein Great One</label>
+      <div class="btns"><button id="mCancel">Abbrechen</button><button class="primary" id="mOk">Speichern</button></div>`, m => {
+      const sel = m.querySelector('#mSp');
+      const upd = () => { const isNew = sel.value === '__new'; m.querySelector('#newWrap').style.display = m.querySelector('#goWrap').style.display = isNew ? '' : 'none'; };
+      sel.onchange = upd; upd();
+      m.querySelector('#mCancel').onclick = closeModal;
+      m.querySelector('#mOk').onclick = () => {
+        const isNew = sel.value === '__new', nn = m.querySelector('#mNew').value.trim();
+        if (isNew && !nn) return toast('Bitte einen Namen eingeben');
+        closeModal();
+        act('label_species', { hash, species: isNew ? null : sel.value, newName: isNew ? nn : null, go: m.querySelector('#mGoSp').checked });
+      };
+    });
+  }
+
+  function labelFurModal(hash) {
+    const cur = S.db.labels.fur[hash] || {};
+    openModal(`
+      <h3>Fell benennen</h3>
+      <p class="muted" style="font-size:13px">Das Spiel speichert Felle nur als Code (#${esc(hash)}). Gib dem Fell einmal einen Namen. Alle Abschüsse mit diesem Fell, auch künftige, werden dann so angezeigt.</p>
+      <label class="field">Name <input id="mFn" value="${esc(cur.name || '')}" placeholder="z. B. Albino, Melanistic, Fabled …"></label>
+      <label class="check"><input type="checkbox" id="mRare" ${cur.rare ? 'checked' : ''}> ✨ Rares Fell (Kills damit automatisch als Rare markieren)</label>
+      <div class="btns"><button id="mCancel">Abbrechen</button><button class="primary" id="mOk">Speichern</button></div>`, m => {
+      m.querySelector('#mCancel').onclick = closeModal;
+      m.querySelector('#mOk').onclick = () => { const name = m.querySelector('#mFn').value.trim(), rare = m.querySelector('#mRare').checked; closeModal(); act('label_fur', { hash, name, rare }); };
+    });
+  }
+
+  $('#btnNewGrind').onclick = () => grindModal(null);
+
+  // ---------- Statistik ----------
+  function goEvents() {
+    const out = [];
+    for (const g of S.db.grinds) { let n = 0; for (const k of g.kills) { n++; if (k.go) { out.push({ g, k, killsTo: n }); n = 0; } } }
+    return out.sort((a, b) => b.k.t - a.k.t);
+  }
+  function renderStats() {
+    const evs = goEvents(), all = S.db.grinds.flatMap(g => g.kills), by = {};
+    for (const g of S.db.grinds) {
+      const b = by[g.species] ||= { kills: 0, gos: [], d: 0, r: 0 };
+      b.kills += g.kills.length; b.d += g.kills.filter(k => k.d && !k.go).length; b.r += g.kills.filter(k => k.r).length;
+    }
+    evs.forEach(e => by[e.g.species].gos.push(e.killsTo));
+    const rows = Object.entries(by).sort((a, b) => b[1].kills - a[1].kills);
+    const avg = evs.length ? Math.round(evs.reduce((a, e) => a + e.killsTo, 0) / evs.length) : null;
+    const max = Math.max(1, ...rows.map(r => r[1].kills));
+    $('#view-stats').innerHTML = `
+      <div class="stats section" style="margin-top:0">
+        <div class="stat"><div class="v">${fmtNum(all.length)}</div><div class="k">Kills gesamt</div></div>
+        <div class="stat"><div class="v" style="color:var(--ok)">${fmtNum(all.filter(k => k.auto).length)}</div><div class="k">🔄 automatisch</div></div>
+        <div class="stat"><div class="v" style="color:var(--go)">${fmtNum(evs.length)}</div><div class="k">👑 Great Ones</div></div>
+        <div class="stat"><div class="v">${avg ? fmtNum(avg) : '–'}</div><div class="k">Ø Kills pro Great One</div></div>
+        <div class="stat"><div class="v" style="color:var(--diamond)">${fmtNum(all.filter(k => k.d && !k.go).length)}</div><div class="k">💎 Diamanten</div></div>
+        <div class="stat"><div class="v" style="color:var(--rare)">${fmtNum(all.filter(k => k.r).length)}</div><div class="k">✨ Rares</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>Pro Tierart</h2>
+          ${rows.length ? `<table><thead><tr><th>Art</th><th class="num">Kills</th><th class="num">👑</th><th class="num">Ø/GO</th><th class="num">Bestes</th><th class="num">💎</th><th class="num">✨</th></tr></thead><tbody>
+          ${rows.map(([sp, b]) => `<tr><td>${esc(spName(sp))}</td><td class="num">${fmtNum(b.kills)}</td><td class="num">${b.gos.length}</td>
+            <td class="num">${b.gos.length ? fmtNum(Math.round(b.gos.reduce((a, c) => a + c, 0) / b.gos.length)) : '–'}</td>
+            <td class="num">${b.gos.length ? fmtNum(Math.min(...b.gos)) : '–'}</td><td class="num">${fmtNum(b.d)}</td><td class="num">${fmtNum(b.r)}</td></tr>`).join('')}
+          </tbody></table>` : `<div class="empty">Noch keine Daten.</div>`}
+        </div>
+        <div class="card"><h2>Kills nach Tierart</h2>
+          ${rows.length ? `<div class="bars">${rows.map(([sp, b]) => `<div class="bar-row"><span>${esc(spName(sp))}</span><div class="bar-track"><div class="bar-fill" style="width:${(b.kills / max * 100).toFixed(1)}%"></div></div><span class="muted" style="text-align:right">${fmtNum(b.kills)}</span></div>`).join('')}</div>` : `<div class="empty">Noch keine Daten.</div>`}
+        </div>
+      </div>
+      <div class="card" style="margin-top:20px"><h2>👑 Great-One-Trophäen</h2>
+        ${evs.length ? `<table><thead><tr><th>Datum</th><th>Art</th><th>Reservat</th><th class="num">Kills bis GO</th><th class="num">Punkte</th><th>Fell / Notiz</th></tr></thead><tbody>
+          ${evs.map(e => `<tr><td class="muted">${fmtDate(e.k.t)}</td><td>${esc(spName(e.g.species))}</td><td>${esc(e.g.reserve || '–')}</td>
+          <td class="num" style="color:var(--accent2);font-weight:700">${fmtNum(e.killsTo)}</td><td class="num">${e.k.s ?? '–'}</td><td>${esc([furName(e.k), e.k.n].filter(Boolean).join(' – '))}</td></tr>`).join('')}
+        </tbody></table>` : `<div class="empty">Noch kein Great One. Weiter grinden! 🎯</div>`}
+      </div>`;
+  }
+
+  // ---------- Verlauf ----------
+  function renderHistory() {
+    const list = [...S.db.grinds].sort((a, b) => b.start - a.start);
+    $('#view-history').innerHTML = `<div class="card"><h2>Alle Grinds</h2>
+      ${list.length ? `<table><thead><tr><th>Art</th><th>Reservat</th><th>Start</th><th>Ende</th><th class="num">Kills</th><th class="num">👑</th><th class="num">Dauer*</th><th></th></tr></thead><tbody>
+      ${list.map(g => { const s = stats(g); return `<tr data-id="${g.id}">
+        <td>${esc(spName(g.species))}</td><td>${esc(g.reserve || '–')}</td><td class="muted">${fmtDate(g.start)}</td>
+        <td class="muted">${g.end ? fmtDate(g.end) : '<span style="color:var(--ok)">aktiv</span>'}</td>
+        <td class="num">${fmtNum(s.total)}</td><td class="num">${s.gos}</td><td class="num muted">${fmtDur(s.duration)}</td>
+        <td style="white-space:nowrap;text-align:right">${g.end ? `<button class="small reopen">Fortsetzen</button>` : `<button class="small open">Öffnen</button>`} <button class="x del">✕</button></td></tr>`; }).join('')}
+      </tbody></table><p class="hint">* vom Start bis zum letzten Kill</p>` : `<div class="empty">Noch keine Grinds.</div>`}</div>`;
+    const goTo = async (a, id) => { await act(a, { id }); document.querySelector('nav button[data-view=grind]').click(); };
+    document.querySelectorAll('#view-history tr[data-id]').forEach(tr => {
+      const g = S.db.grinds.find(x => x.id === tr.dataset.id);
+      const o = tr.querySelector('.open'), r = tr.querySelector('.reopen');
+      if (o) o.onclick = () => goTo('select', g.id);
+      if (r) r.onclick = () => goTo('reopen_grind', g.id);
+      tr.querySelector('.del').onclick = () => confirm(`Grind „${spName(g.species)}“ mit ${g.kills.length} Kills endgültig löschen?`) && act('delete_grind', { id: g.id });
+    });
+  }
+
+  // ---------- Einstellungen ----------
+  function renderSettings() {
+    const st = S.status, set = S.db.settings;
+    const custom = Object.entries(S.db.customSpecies);
+    const furs = Object.entries(S.db.labels.fur);
+    $('#view-settings').innerHTML = `<div class="grid2">
+      <div class="card"><h2>Spielstand</h2>
+        <p>${st.watching ? '🟢 Verbunden' : '🔴 Nicht gefunden'}</p>
+        <p class="muted" style="font-size:13px;word-break:break-all">${esc(st.saveDir || '–')}</p>
+        <p class="muted" style="font-size:13px">Zuletzt gelesen: ${st.lastRead ? fmtTime(st.lastRead) : '–'}${st.lastError ? '<br>⚠ ' + esc(st.lastError) : ''}</p>
+        <label class="field">Eigener Ordner (leer = automatisch suchen)
+          <input id="sDir" value="${esc(set.saveDir || '')}" placeholder="…\\Avalanche Studios\\COTW\\Saves\\<SteamID>"></label>
+        <label class="check"><input type="checkbox" id="sAuto" ${set.autoStart ? 'checked' : ''}> Für neue Arten automatisch einen Grind anlegen</label>
+        <button class="primary" id="sSave">Speichern</button>
+      </div>
+      <div class="card"><h2>Backup</h2>
+        <p class="muted">Alle Daten liegen im Ordner <b>daten</b> neben der App (tracker_data.json). Bei jedem Start wird automatisch eine Sicherungskopie angelegt.</p>
+        <div class="toolbar" style="justify-content:flex-start">
+          <button id="btnExport">Exportieren (JSON)</button><button id="btnImport">Importieren</button>
+          <input type="file" id="fileImport" accept=".json,application/json" hidden>
+        </div>
+        <p class="hint" style="text-align:left">Der Import nimmt auch Backups der alten Browser-Version an.</p>
+      </div>
+      <div class="card"><h2>Eigene Tierarten</h2>
+        <div style="display:flex;gap:8px"><input id="newSp" placeholder="z. B. Bengal-Tiger" style="flex:1"><button id="btnAddSp">Hinzufügen</button></div>
+        <div style="margin-top:10px">${custom.length ? custom.map(([k, v]) => `<span class="tag on" style="color:var(--accent2);cursor:default">${esc(v.name)} <span data-rm="${esc(k)}" style="cursor:pointer">✕</span></span>`).join('') : '<span class="muted">Keine</span>'}</div>
+      </div>
+      <div class="card"><h2>Benannte Felle</h2>
+        ${furs.length ? furs.map(([h, v]) => `<span class="tag on" style="color:${v.rare ? 'var(--rare)' : 'var(--text)'}" data-fur="${esc(h)}">${v.rare ? '✨ ' : ''}${esc(v.name || '#' + h)}</span>`).join('') : '<span class="muted">Noch keine. Klicke in der Kill-Liste auf „benennen“.</span>'}
+      </div>
+      <div class="card"><h2>Gefahrenzone</h2><button class="danger" id="btnReset">Alle Daten löschen</button></div>
+    </div>`;
+    $('#sSave').onclick = () => { act('settings', { settings: { saveDir: $('#sDir').value.trim(), autoStart: $('#sAuto').checked } }); toast('Gespeichert'); };
+    $('#btnAddSp').onclick = () => { const v = $('#newSp').value.trim(); if (v) act('add_custom_species', { name: v }); };
+    document.querySelectorAll('[data-rm]').forEach(x => x.onclick = () => act('remove_custom_species', { key: x.dataset.rm }));
+    document.querySelectorAll('[data-fur]').forEach(x => x.onclick = () => labelFurModal(x.dataset.fur));
+    $('#btnExport').onclick = () => {
+      const blob = new Blob([JSON.stringify(S.db, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = `cotw-great-one-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href);
+    };
+    $('#btnImport').onclick = () => $('#fileImport').click();
+    $('#fileImport').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        if (confirm('Aktuelle Daten durch das Backup ersetzen?')) { await act('import', { data }); toast('Backup importiert'); }
+      } catch { alert('Ungültige Backup-Datei.'); }
+      e.target.value = '';
+    };
+    $('#btnReset').onclick = () => confirm('Wirklich ALLE Daten löschen?') && confirm('Ganz sicher?') && act('reset');
+  }
+
+  // ---------- Tastatur ----------
+  document.addEventListener('keydown', e => {
+    if (modalOpen()) {
+      if (e.key === 'Escape') closeModal();
+      if (e.key === 'Enter') { e.preventDefault(); const ok = $('#modal .primary'); ok && ok.click(); }
+      return;
+    }
+    if ($('#celebrate').classList.contains('open')) { if (e.key === 'Escape' || e.key === 'Enter') $('#celebrate').classList.remove('open'); return; }
+    if (view !== 'grind' || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+    const map = { m: 'm', 1: 'm', f: 'f', 2: 'f', d: 'd', 3: 'd', r: 'r', 4: 'r', g: 'go' };
+    const k = e.key.toLowerCase();
+    if (map[k]) { e.preventDefault(); addKill(map[k]); }
+    else if (k === 'z' || k === 'backspace') { e.preventDefault(); undo(); }
+  });
+
+  poll();
+})();
+</script>
+</body>
+</html>
