@@ -1,0 +1,5 @@
+# Persönliche Tracker-Daten
+daten/
+*.tmp
+__pycache__/
+*.pyc
