@@ -13,7 +13,8 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
-  header { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap;
+           position: sticky; top: 0; z-index: 9; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
   header h1 { font-size: 18px; margin: 0; color: var(--accent2); letter-spacing: .5px; }
   .live { font-size: 12px; display: flex; align-items: center; gap: 6px; color: var(--muted); }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); }
