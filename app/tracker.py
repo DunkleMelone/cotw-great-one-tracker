@@ -654,7 +654,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
+        if urlparse(self.path).path in ("/", "/index.html"):
             return self._send(200, UI_FILE.read_bytes(), "text/html; charset=utf-8")
         if self.path.startswith("/api/state"):
             since = self.path.partition("since=")[2]
