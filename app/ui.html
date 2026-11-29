@@ -109,6 +109,36 @@
   .celebrate .crown { font-size: 120px; animation: bounce 1s infinite alternate; }
   .celebrate .txt { font-size: 34px; font-weight: 800; color: var(--go); margin-top: 10px; padding: 0 16px; }
   @keyframes bounce { to { transform: translateY(-18px) scale(1.05); } }
+  /* Zähler in der Kopfleiste */
+  .hdr-counter { display: none; align-items: center; gap: 10px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); cursor: pointer; }
+  .hdr-counter.on { display: flex; }
+  .hdr-counter:hover { border-color: var(--accent); }
+  .hdr-counter .n { font-size: 24px; font-weight: 800; color: var(--accent2); font-variant-numeric: tabular-nums; line-height: 1; }
+  .hdr-counter .t { font-size: 12px; line-height: 1.25; }
+  .hdr-counter .t b { font-size: 13px; }
+  .hdr-counter .t span { color: var(--muted); }
+  .hdr-counter.flash .n { animation: flash .4s; }
+
+  /* Kompaktmodus */
+  body.compact header, body.compact main, body.compact #offline { display: none !important; }
+  #compact { padding: 12px; max-width: 520px; margin: 0 auto; }
+  .c-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .c-top select { flex: 1; min-width: 0; font-size: 13px; padding: 4px 6px; }
+  .c-title { text-align: center; margin-top: 4px; }
+  .c-title b { font-size: 18px; }
+  .c-title div { color: var(--muted); font-size: 12px; }
+  .c-count { text-align: center; font-size: min(30vw, 150px); font-weight: 800; line-height: 1; color: var(--accent2); font-variant-numeric: tabular-nums; margin: 6px 0 0; }
+  .c-lbl { text-align: center; color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+  .c-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .c-btns .kbtn { padding: 14px 4px; font-size: 15px; }
+  .c-btns .kbtn small { font-size: 10px; }
+  .c-last { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 13px; }
+  .c-last .muted { font-size: 12px; }
+  .c-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .c-stats div { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px; text-align: center; }
+  .c-stats b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .c-stats span { font-size: 11px; color: var(--muted); }
+  @media (max-height: 520px) { .c-count { font-size: min(22vw, 90px); } .c-btns .kbtn { padding: 9px 4px; } .c-btns .kbtn small { display: none; } }
   .offline { background: #4a1f1d; color: #f6c6c4; text-align: center; padding: 8px; font-size: 14px; display: none; }
 </style>
 </head>
@@ -117,6 +147,8 @@
 <header>
   <h1>👑 Great One Tracker</h1>
   <div class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">verbinde …</span></div>
+  <div id="hdrCounter" class="hdr-counter" title="Zum Grind"></div>
+  <button id="btnCompact" class="small" title="Kompaktes Fenster für den zweiten Monitor öffnen">📟 Kompakt</button>
   <nav>
     <button data-view="grind" class="active">Grind</button>
     <button data-view="map">Karte &amp; Reservate</button>
@@ -143,6 +175,9 @@
   <section id="view-history" hidden></section>
   <section id="view-settings" hidden></section>
 </main>
+
+<!-- Kompaktmodus (zweiter Monitor) -->
+<section id="compact" hidden></section>
 
 <div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
 <div class="celebrate" id="celebrate"><div class="crown">👑</div><div class="txt" id="celebrateTxt"></div><div class="muted" style="margin-top:14px">Klicken zum Schließen</div></div>
@@ -280,11 +315,13 @@
 
   function render(force) {
     if (!S) return;
+    renderHeaderCounter();
     // Nicht neu zeichnen, während in ein Feld getippt wird
     const ae = document.activeElement;
     if (!force && ae && ['INPUT', 'SELECT', 'TEXTAREA'].includes(ae.tagName) && !modalOpen()) { pendingRender = true; return; }
     if (modalOpen() && !force) { pendingRender = true; return; }
     pendingRender = false;
+    if (COMPACT) { renderCompact(); return; }
     if (view === 'grind') renderGrind();
     if (view === 'map') renderMapView();
     if (view === 'stats') renderStats();
@@ -429,6 +466,70 @@
     });
   }
   const act_ = act;
+
+  // ---------- Zähler in der Kopfleiste ----------
+  let lastHdrCount = null;
+  function renderHeaderCounter() {
+    const el = $('#hdrCounter'), g = selGrind();
+    if (!g) { el.classList.remove('on'); el.innerHTML = ''; lastHdrCount = null; return; }
+    const s = stats(g);
+    el.classList.add('on');
+    el.innerHTML = `<div class="n">${fmtNum(s.sinceGo)}</div>
+      <div class="t"><b>${esc(spName(g.species))}</b><br><span>${esc(g.reserve || '–')} · ${s.gos ? '👑 ' + s.gos + ' · ' : ''}${fmtNum(s.lastHour)}/h</span></div>`;
+    if (lastHdrCount !== null && s.sinceGo !== lastHdrCount) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+    lastHdrCount = s.sinceGo;
+  }
+  $('#hdrCounter').onclick = () => document.querySelector('nav button[data-view=grind]').click();
+
+  // ---------- Kompaktmodus ----------
+  const COMPACT = new URLSearchParams(location.search).has('compact');
+  if (COMPACT) { document.body.classList.add('compact'); $('#compact').hidden = false; document.title = 'GO Tracker – Kompakt'; }
+  $('#btnCompact').onclick = () => {
+    const w = window.open('/?compact=1', 'cotw_compact', 'popup=yes,width=400,height=720');
+    if (!w) toast('Popup wurde blockiert. Bitte Popups für den Tracker erlauben.');
+  };
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} min` : `vor ${Math.floor(m / 60)} h ${m % 60} min`; };
+  function renderCompact() {
+    const act = active(), g = selGrind(), st = S.status;
+    const live = `<span class="dot ${st.watching && !st.lastError ? 'on' : ''}" title="${st.watching ? 'Spielstand verbunden' : 'Spielstand nicht gefunden'}"></span>`;
+    const exit = `<button class="small" id="cExit" title="Zur Vollansicht">⤢ Voll</button>`;
+    if (!g) {
+      $('#compact').innerHTML = `<div class="c-top">${live}<span class="muted" style="flex:1">Kein aktiver Grind</span>${exit}</div>
+        <div class="empty">Starte einen Grind, dann zählt dieses Fenster mit.<br><br><button class="primary" id="cNew">+ Neuer Grind</button></div>`;
+      $('#cNew').onclick = () => grindModal(null);
+    } else {
+      const s = stats(g), last = g.kills[g.kills.length - 1];
+      const lastTxt = last ? [last.s != null ? `<b>${String(last.s).replace('.', ',')}</b> Pkt` : '', MEDAL[last.medal] || '', furName(last) ? esc(furName(last)) : '',
+        last.go ? '👑' : last.d ? '💎' : '', last.r ? '✨' : '', last.auto ? '<span class="badge">auto</span>' : ''].filter(Boolean).join(' · ') : '';
+      $('#compact').innerHTML = `
+        <div class="c-top">${live}
+          ${act.length > 1 ? `<select id="cSel">${act.map(x => `<option value="${x.id}" ${x.id === g.id ? 'selected' : ''}>${esc(spName(x.species))} – ${esc(x.reserve || '–')}</option>`).join('')}</select>` : '<span style="flex:1"></span>'}
+          ${exit}</div>
+        <div class="c-title"><b>${esc(spName(g.species))}</b><div>📍 ${esc(g.reserve || '–')}</div></div>
+        <div class="c-count ${Date.now() - newKillT < 1500 ? 'flash' : ''}">${fmtNum(s.sinceGo)}</div>
+        <div class="c-lbl">${s.gos ? 'Kills seit dem letzten Great One' : 'Kills auf dem Weg zum Great One'}</div>
+        <div class="c-btns">
+          <button class="kbtn m" data-k="m">♂<small>M</small></button>
+          <button class="kbtn f" data-k="f">♀<small>F</small></button>
+          <button class="kbtn d" data-k="d">💎<small>D</small></button>
+          <button class="kbtn r" data-k="r">✨<small>R</small></button>
+          <button class="kbtn g" data-k="go">👑<small>G</small></button>
+          <button class="kbtn" id="cUndo" ${g.kills.length ? '' : 'disabled'}>↶<small>Z</small></button>
+        </div>
+        <div class="c-last">${last ? `<div class="muted">Letzter Kill · ${ago(last.t)}</div>${lastTxt || '<span class="muted">manuell gezählt</span>'}` : '<span class="muted">Noch keine Kills in diesem Grind</span>'}</div>
+        <div class="c-stats">
+          <div><b>${fmtNum(s.total)}</b><span>gesamt</span></div>
+          <div><b>${fmtNum(s.lastHour)}</b><span>letzte h</span></div>
+          <div><b style="color:var(--diamond)">${fmtNum(s.diamonds)}</b><span>💎</span></div>
+          <div><b style="color:var(--go)">${fmtNum(s.gos)}</b><span>👑</span></div>
+        </div>`;
+      $('#compact').querySelectorAll('.kbtn[data-k]').forEach(b => b.onclick = () => addKill(b.dataset.k));
+      $('#cUndo').onclick = undo;
+      if ($('#cSel')) $('#cSel').onchange = e => act('select', { id: e.target.value });
+    }
+    $('#cExit').onclick = () => { if (window.opener && !window.opener.closed) { window.opener.focus(); window.close(); } else location.href = '/'; };
+  }
+  if (COMPACT) setInterval(() => { if (S && !modalOpen()) renderCompact(); }, 30000);  // "vor x min" aktualisieren
 
   function addKill(type) {
     const g = selGrind();
@@ -946,7 +1047,7 @@
       return;
     }
     if ($('#celebrate').classList.contains('open')) { if (e.key === 'Escape' || e.key === 'Enter') $('#celebrate').classList.remove('open'); return; }
-    if (view !== 'grind' || e.ctrlKey || e.altKey || e.metaKey) return;
+    if ((view !== 'grind' && !COMPACT) || e.ctrlKey || e.altKey || e.metaKey) return;
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
     const map = { m: 'm', 1: 'm', f: 'f', 2: 'f', d: 'd', 3: 'd', r: 'r', 4: 'r', g: 'go' };
     const k = e.key.toLowerCase();
