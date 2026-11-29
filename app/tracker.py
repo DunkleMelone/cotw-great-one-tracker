@@ -71,6 +71,20 @@ for _k in SPECIES:
     SPECIES_BY_HASH[hashlittle(f"animal_{_k.replace('_', '')}_name".encode())] = _k
     SPECIES_BY_HASH[hashlittle(_k.encode())] = _k
 
+# Felle: VariationName = Hash von "animal_visual_variation_<fell>"
+FURS = json.loads((APP_DIR / "furs.json").read_text(encoding="utf-8"))
+FUR_BY_HASH = {hashlittle(f"animal_visual_variation_{k}".encode()): v for k, v in FURS.items()}
+
+
+def fur_info(var_hash):
+    """-> {"name", "rare", "go"} oder None. Eigene Benennung hat Vorrang."""
+    label = store.db["labels"]["fur"].get(str(var_hash))
+    base = FUR_BY_HASH.get(var_hash)
+    if label:
+        return {"name": label.get("name") or (base or {}).get("name", ""), "rare": bool(label.get("rare")),
+                "go": bool((base or {}).get("go"))}
+    return base
+
 
 # ---------------------------------------------------------------- ADF-Parser
 PRIM = {0x0CA2821D: ("B", 1), 0x580D0A62: ("b", 1), 0x86D152BD: ("H", 2), 0xD13FCF93: ("h", 2),
@@ -162,7 +176,7 @@ def guess_reserve(save_dir: Path):
 def blank_db():
     return {"version": 2, "grinds": [], "unassigned": [], "customSpecies": {}, "selected": None,
             "labels": {"species": {}, "fur": {}, "reserve": {}},
-            "seen": [], "events": [], "settings": {"saveDir": "", "autoStart": False}}
+            "seen": [], "events": [], "speciesOverrides": {}, "settings": {"saveDir": "", "autoStart": False}}
 
 
 class Store:
@@ -209,11 +223,13 @@ def species_key_for_hash(h: int) -> str:
 
 
 def species_info(key: str):
-    if key in SPECIES:
-        return SPECIES[key]
-    if key in store.db["customSpecies"]:
-        return store.db["customSpecies"][key]
-    return None
+    info = SPECIES.get(key) or store.db["customSpecies"].get(key)
+    if info is None:
+        return None
+    ov = store.db.get("speciesOverrides", {}).get(key)
+    if ov:
+        info = {**info, **{k: v for k, v in ov.items() if v is not None}}
+    return info
 
 
 def classify(key: str, score: float, medal: int):
@@ -261,8 +277,11 @@ def process_harvests(entries, first_run):
         score = round(float(e["Score"]), 3)
         medal = e["TrophyScore"]
         diamond, great_one = classify(key, score, medal)
-        fur = db["labels"]["fur"].get(str(e["VariationName"])) or {}
+        fur = fur_info(e["VariationName"]) or {}
+        if fur.get("go"):  # Fabelfell = Great One
+            diamond = great_one = True
         kill = {"t": e["Timestamp"] * 1000, "g": "?", "d": diamond, "r": bool(fur.get("rare")), "go": great_one,
+                "fur": fur.get("name", ""),
                 "s": score, "n": "", "auto": True, "medal": MEDALS.get(medal, "none"),
                 "sp": e["SpeciesName"], "var": e["VariationName"], "reg": e["RegionName"]}
         grind = pick_grind(key)
@@ -408,6 +427,12 @@ def do_action(p):
             for k in gg["kills"]:
                 if str(k.get("var")) == h:
                     k["r"] = bool(p.get("rare"))
+    elif a == "species_thresholds":
+        num = lambda v: None if v in (None, "") else float(v)
+        ov = db.setdefault("speciesOverrides", {})
+        ov[p["key"]] = {"dlow": num(p.get("dlow")), "dhigh": num(p.get("dhigh"))}
+        if ov[p["key"]] == {"dlow": None, "dhigh": None}:
+            del ov[p["key"]]
     elif a == "add_custom_species":
         name = p["name"].strip()
         if name:
@@ -491,8 +516,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, json.dumps({"rev": store.rev, "unchanged": True}))
                 st = dict(status)
                 st["reserve"] = RESERVES.get(st["reserveIdx"]) if st["reserveIdx"] is not None else None
-                body = json.dumps({"rev": store.rev, "db": store.db, "status": st,
-                                   "species": SPECIES}, ensure_ascii=False)
+                body = json.dumps({"rev": store.rev, "db": store.db, "status": st, "species": SPECIES,
+                                   "furs": {str(h): v["name"] for h, v in FUR_BY_HASH.items()}},
+                                  ensure_ascii=False)
             return self._send(200, body)
         if self.path == "/api/status":
             return self._send(200, json.dumps(status))

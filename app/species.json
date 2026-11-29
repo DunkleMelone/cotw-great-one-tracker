@@ -656,5 +656,12 @@
 "dlow": null,
 "dhigh": null,
 "go": true
+},
+"taruca": {
+"name": "Taruca",
+"en": "Taruca",
+"dlow": null,
+"dhigh": null,
+"go": true
 }
 }

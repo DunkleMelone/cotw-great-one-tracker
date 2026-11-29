@@ -1,0 +1,1072 @@
+{
+"abundantmarkings": {
+"name": "Abundant Markings",
+"rare": false,
+"go": false
+},
+"acromelanistic": {
+"name": "Acromelanistic",
+"rare": true,
+"go": false
+},
+"albino": {
+"name": "Albino",
+"rare": true,
+"go": false
+},
+"bald_calico": {
+"name": "Bald Calico",
+"rare": false,
+"go": false
+},
+"bald_spotted": {
+"name": "Bald Spotted",
+"rare": false,
+"go": false
+},
+"baldleucistic": {
+"name": "Bald Leucistic",
+"rare": true,
+"go": false
+},
+"battlethorn": {
+"name": "Fabled Battlethorn",
+"rare": true,
+"go": true
+},
+"beige": {
+"name": "Beige",
+"rare": false,
+"go": false
+},
+"bicolor": {
+"name": "Bicolor",
+"rare": false,
+"go": false
+},
+"black": {
+"name": "Black",
+"rare": false,
+"go": false
+},
+"black_brown": {
+"name": "Black Brown",
+"rare": false,
+"go": false
+},
+"black_spots": {
+"name": "Black Spots",
+"rare": false,
+"go": false
+},
+"black_white": {
+"name": "Black White",
+"rare": false,
+"go": false
+},
+"blackgold": {
+"name": "Black Gold",
+"rare": false,
+"go": false
+},
+"blonde": {
+"name": "Blonde",
+"rare": false,
+"go": false
+},
+"blondfaced": {
+"name": "Blond Faced",
+"rare": false,
+"go": false
+},
+"blue": {
+"name": "Blue",
+"rare": false,
+"go": false
+},
+"blue_grey": {
+"name": "Blue Grey",
+"rare": false,
+"go": false
+},
+"blue_morph": {
+"name": "Blue Morph",
+"rare": true,
+"go": false
+},
+"bold": {
+"name": "Bold",
+"rare": false,
+"go": false
+},
+"bright": {
+"name": "Bright",
+"rare": false,
+"go": false
+},
+"bronze": {
+"name": "Bronze",
+"rare": false,
+"go": false
+},
+"brown": {
+"name": "Brown",
+"rare": false,
+"go": false
+},
+"brown_grey": {
+"name": "Brown Grey",
+"rare": false,
+"go": false
+},
+"brown_hybrid": {
+"name": "Brown Hybrid",
+"rare": true,
+"go": false
+},
+"brown_maned": {
+"name": "Brown Maned",
+"rare": false,
+"go": false
+},
+"buff": {
+"name": "Buff",
+"rare": false,
+"go": false
+},
+"caramel": {
+"name": "Caramel",
+"rare": false,
+"go": false
+},
+"chestnut": {
+"name": "Chestnut",
+"rare": false,
+"go": false
+},
+"chocolate": {
+"name": "Chocolate",
+"rare": false,
+"go": false
+},
+"cinnamon": {
+"name": "Cinnamon",
+"rare": false,
+"go": false
+},
+"cirrus": {
+"name": "Fabled Cirrus",
+"rare": true,
+"go": true
+},
+"common": {
+"name": "Common",
+"rare": false,
+"go": false
+},
+"copper": {
+"name": "Copper",
+"rare": false,
+"go": false
+},
+"cream": {
+"name": "Cream",
+"rare": false,
+"go": false
+},
+"crested_blond": {
+"name": "Crested Blond",
+"rare": false,
+"go": false
+},
+"crested_brown": {
+"name": "Crested Brown",
+"rare": false,
+"go": false
+},
+"crowned": {
+"name": "Crowned",
+"rare": false,
+"go": false
+},
+"dark": {
+"name": "Dark",
+"rare": false,
+"go": false
+},
+"dark_blue": {
+"name": "Dark Blue",
+"rare": false,
+"go": false
+},
+"dark_brown": {
+"name": "Dark Brown",
+"rare": false,
+"go": false
+},
+"dark_green": {
+"name": "Dark Green",
+"rare": false,
+"go": false
+},
+"dark_grey": {
+"name": "Dark Grey",
+"rare": false,
+"go": false
+},
+"dark_purple": {
+"name": "Dark Purple",
+"rare": false,
+"go": false
+},
+"dark_red": {
+"name": "Dark Red",
+"rare": false,
+"go": false
+},
+"dark_red_brown": {
+"name": "Dark Red Brown",
+"rare": false,
+"go": false
+},
+"dawnbreak": {
+"name": "Fabled Dawnbreak",
+"rare": true,
+"go": true
+},
+"dilute": {
+"name": "Dilute",
+"rare": true,
+"go": false
+},
+"dilute_silver": {
+"name": "Dilute Silver",
+"rare": true,
+"go": false
+},
+"dusky": {
+"name": "Dusky",
+"rare": false,
+"go": false
+},
+"duskygradient": {
+"name": "Dusky Gradient",
+"rare": false,
+"go": false
+},
+"eclipse": {
+"name": "Eclipse",
+"rare": false,
+"go": false
+},
+"eclipse_go": {
+"name": "Fabled Eclipse",
+"rare": true,
+"go": true
+},
+"eggwhite": {
+"name": "Egg White",
+"rare": false,
+"go": false
+},
+"erythristic": {
+"name": "Erythristic",
+"rare": true,
+"go": false
+},
+"erythristic_chocolate": {
+"name": "Erythristic Chocolate",
+"rare": true,
+"go": false
+},
+"erythristic_golden": {
+"name": "Erythristic Golden",
+"rare": true,
+"go": false
+},
+"erythristic_isabelline": {
+"name": "Erythristic Isabelline",
+"rare": true,
+"go": false
+},
+"erythristic_red": {
+"name": "Erythristic Red",
+"rare": true,
+"go": false
+},
+"fantasma": {
+"name": "Fantasma",
+"rare": false,
+"go": false
+},
+"fine": {
+"name": "Fine",
+"rare": false,
+"go": false
+},
+"frostbite": {
+"name": "Fabled Frostbite",
+"rare": true,
+"go": true
+},
+"furry_charred_cinnamon": {
+"name": "Furry Charred Cinnamon",
+"rare": false,
+"go": false
+},
+"furry_tawny": {
+"name": "Furry Tawny",
+"rare": false,
+"go": false
+},
+"ghost": {
+"name": "Ghost",
+"rare": true,
+"go": false
+},
+"giltdusk": {
+"name": "Fabled Giltdusk",
+"rare": true,
+"go": true
+},
+"ginger": {
+"name": "Ginger",
+"rare": false,
+"go": false
+},
+"gingersplit": {
+"name": "Ginger Split",
+"rare": false,
+"go": false
+},
+"glassesmarkings": {
+"name": "Glasses Markings",
+"rare": false,
+"go": false
+},
+"go1": {
+"name": "Fabled 1",
+"rare": true,
+"go": true
+},
+"go2": {
+"name": "Fabled 2",
+"rare": true,
+"go": true
+},
+"go3": {
+"name": "Fabled 3",
+"rare": true,
+"go": true
+},
+"go4": {
+"name": "Fabled 4",
+"rare": true,
+"go": true
+},
+"go5": {
+"name": "Fabled 5",
+"rare": true,
+"go": true
+},
+"go6": {
+"name": "Fabled 6",
+"rare": true,
+"go": true
+},
+"gold": {
+"name": "Gold",
+"rare": false,
+"go": false
+},
+"gravehide": {
+"name": "Fabled Gravehide",
+"rare": true,
+"go": true
+},
+"gray_brown": {
+"name": "Gray Brown",
+"rare": false,
+"go": false
+},
+"great_one_black_bear_fabled_chestnut": {
+"name": "Fabled Chestnut",
+"rare": true,
+"go": true
+},
+"great_one_black_bear_fabled_cream": {
+"name": "Fabled Cream",
+"rare": true,
+"go": true
+},
+"great_one_black_bear_fabled_glacier": {
+"name": "Fabled Glacier",
+"rare": true,
+"go": true
+},
+"great_one_black_bear_fabled_spirit": {
+"name": "Fabled Spirit",
+"rare": true,
+"go": true
+},
+"great_one_black_bear_fabled_spotted": {
+"name": "Fabled Spotted",
+"rare": true,
+"go": true
+},
+"great_one_fallow_deer_a": {
+"name": "Fabled A",
+"rare": true,
+"go": true
+},
+"great_one_fallow_deer_b": {
+"name": "Fabled B",
+"rare": true,
+"go": true
+},
+"great_one_fallow_deer_c": {
+"name": "Fabled C",
+"rare": true,
+"go": true
+},
+"great_one_fallow_deer_d": {
+"name": "Fabled D",
+"rare": true,
+"go": true
+},
+"great_one_fallow_deer_e": {
+"name": "Fabled E",
+"rare": true,
+"go": true
+},
+"great_one_moose_a": {
+"name": "Fabled A",
+"rare": true,
+"go": true
+},
+"great_one_moose_b": {
+"name": "Fabled B",
+"rare": true,
+"go": true
+},
+"great_one_moose_c": {
+"name": "Fabled C",
+"rare": true,
+"go": true
+},
+"great_one_moose_d": {
+"name": "Fabled D",
+"rare": true,
+"go": true
+},
+"great_one_moose_e": {
+"name": "Fabled E",
+"rare": true,
+"go": true
+},
+"great_one_moose_f": {
+"name": "Fabled F",
+"rare": true,
+"go": true
+},
+"great_one_muledeer_broderbuck": {
+"name": "Fabled Broderbuck",
+"rare": true,
+"go": true
+},
+"great_one_muledeer_cobweb": {
+"name": "Fabled Cobweb",
+"rare": true,
+"go": true
+},
+"great_one_muledeer_corkscrew": {
+"name": "Fabled Corkscrew",
+"rare": true,
+"go": true
+},
+"great_one_muledeer_deadtree": {
+"name": "Fabled Deadtree",
+"rare": true,
+"go": true
+},
+"great_one_muledeer_rosethorns": {
+"name": "Fabled Rosethorns",
+"rare": true,
+"go": true
+},
+"great_one_muledeer_velvetstripes": {
+"name": "Fabled Velvetstripes",
+"rare": true,
+"go": true
+},
+"great_one_pheasant_citrine": {
+"name": "Fabled Citrine",
+"rare": true,
+"go": true
+},
+"great_one_pheasant_emerald": {
+"name": "Fabled Emerald",
+"rare": true,
+"go": true
+},
+"great_one_pheasant_garnet": {
+"name": "Fabled Garnet",
+"rare": true,
+"go": true
+},
+"great_one_pheasant_morganite": {
+"name": "Fabled Morganite",
+"rare": true,
+"go": true
+},
+"great_one_pheasant_obsidian": {
+"name": "Fabled Obsidian",
+"rare": true,
+"go": true
+},
+"great_one_pheasant_pearl": {
+"name": "Fabled Pearl",
+"rare": true,
+"go": true
+},
+"great_one_pheasant_ruby": {
+"name": "Fabled Ruby",
+"rare": true,
+"go": true
+},
+"great_one_pheasant_sapphire": {
+"name": "Fabled Sapphire",
+"rare": true,
+"go": true
+},
+"great_one_red_deer": {
+"name": "Fabled",
+"rare": true,
+"go": true
+},
+"great_one_red_fox_blood_moon": {
+"name": "Fabled Blood Moon",
+"rare": true,
+"go": true
+},
+"great_one_red_fox_candy_cane": {
+"name": "Fabled Candy Cane",
+"rare": true,
+"go": true
+},
+"great_one_red_fox_cherry_blossom": {
+"name": "Fabled Cherry Blossom",
+"rare": true,
+"go": true
+},
+"great_one_red_fox_licorice": {
+"name": "Fabled Licorice",
+"rare": true,
+"go": true
+},
+"great_one_red_fox_midnight_poppy": {
+"name": "Fabled Midnight Poppy",
+"rare": true,
+"go": true
+},
+"great_one_red_fox_mystic_snowdrop": {
+"name": "Fabled Mystic Snowdrop",
+"rare": true,
+"go": true
+},
+"great_one_red_fox_peppermint": {
+"name": "Fabled Peppermint",
+"rare": true,
+"go": true
+},
+"great_one_red_fox_rosebud_frost": {
+"name": "Fabled Rosebud Frost",
+"rare": true,
+"go": true
+},
+"great_one_red_fox_scarlet_nightshade": {
+"name": "Fabled Scarlet Nightshade",
+"rare": true,
+"go": true
+},
+"great_one_tahr_gold": {
+"name": "Fabled Gold",
+"rare": true,
+"go": true
+},
+"great_one_tahr_grey": {
+"name": "Fabled Grey",
+"rare": true,
+"go": true
+},
+"great_one_tahr_half": {
+"name": "Fabled Half",
+"rare": true,
+"go": true
+},
+"great_one_tahr_latte": {
+"name": "Fabled Latte",
+"rare": true,
+"go": true
+},
+"great_one_tahr_scars": {
+"name": "Fabled Scars",
+"rare": true,
+"go": true
+},
+"great_one_tahr_skull": {
+"name": "Fabled Skull",
+"rare": true,
+"go": true
+},
+"great_one_tahr_snow": {
+"name": "Fabled Snow",
+"rare": true,
+"go": true
+},
+"great_one_whitetail": {
+"name": "Fabled",
+"rare": true,
+"go": true
+},
+"grey": {
+"name": "Grey",
+"rare": false,
+"go": false
+},
+"hollow": {
+"name": "Fabled Hollow",
+"rare": true,
+"go": true
+},
+"honeytones": {
+"name": "Honey Tones",
+"rare": false,
+"go": false
+},
+"hybrid": {
+"name": "Hybrid",
+"rare": true,
+"go": false
+},
+"hybrid_blue": {
+"name": "Hybrid Blue",
+"rare": true,
+"go": false
+},
+"hybrid_green": {
+"name": "Hybrid Green",
+"rare": true,
+"go": false
+},
+"intermediate_morph": {
+"name": "Intermediate Morph",
+"rare": false,
+"go": false
+},
+"ivorybark": {
+"name": "Fabled Ivorybark",
+"rare": true,
+"go": true
+},
+"jet_black": {
+"name": "Jet Black",
+"rare": false,
+"go": false
+},
+"jet_brown": {
+"name": "Jet Brown",
+"rare": false,
+"go": false
+},
+"legendary": {
+"name": "Legendary",
+"rare": false,
+"go": false
+},
+"leucistic": {
+"name": "Leucistic",
+"rare": true,
+"go": false
+},
+"light_blue": {
+"name": "Light Blue",
+"rare": false,
+"go": false
+},
+"light_bronze": {
+"name": "Light Bronze",
+"rare": false,
+"go": false
+},
+"light_brown": {
+"name": "Light Brown",
+"rare": false,
+"go": false
+},
+"light_green": {
+"name": "Light Green",
+"rare": false,
+"go": false
+},
+"light_grey": {
+"name": "Light Grey",
+"rare": false,
+"go": false
+},
+"light_purple": {
+"name": "Light Purple",
+"rare": false,
+"go": false
+},
+"lightbuff": {
+"name": "Light Buff",
+"rare": false,
+"go": false
+},
+"lightgreyleucistic": {
+"name": "Light Grey Leucistic",
+"rare": true,
+"go": false
+},
+"maroon": {
+"name": "Maroon",
+"rare": false,
+"go": false
+},
+"melanistic": {
+"name": "Melanistic",
+"rare": true,
+"go": false
+},
+"melanisticcharcoal": {
+"name": "Melanistic Charcoal",
+"rare": true,
+"go": false
+},
+"messymarkings": {
+"name": "Messy Markings",
+"rare": false,
+"go": false
+},
+"minimalisticmarkings": {
+"name": "Minimalistic Markings",
+"rare": false,
+"go": false
+},
+"mixed": {
+"name": "Mixed",
+"rare": false,
+"go": false
+},
+"molting": {
+"name": "Molting",
+"rare": false,
+"go": false
+},
+"mosaic": {
+"name": "Mosaic",
+"rare": true,
+"go": false
+},
+"mottled": {
+"name": "Mottled",
+"rare": false,
+"go": false
+},
+"nomarkings": {
+"name": "No Markings",
+"rare": false,
+"go": false
+},
+"nz_moose_mocha": {
+"name": "Mocha",
+"rare": false,
+"go": false
+},
+"ochre": {
+"name": "Ochre",
+"rare": false,
+"go": false
+},
+"ogro": {
+"name": "Ogro",
+"rare": false,
+"go": false
+},
+"oldscar": {
+"name": "Oldscar",
+"rare": false,
+"go": false
+},
+"olive": {
+"name": "Olive",
+"rare": false,
+"go": false
+},
+"orange": {
+"name": "Orange",
+"rare": false,
+"go": false
+},
+"pale": {
+"name": "Pale",
+"rare": false,
+"go": false
+},
+"patched": {
+"name": "Patched",
+"rare": false,
+"go": false
+},
+"piebald": {
+"name": "Piebald",
+"rare": true,
+"go": false
+},
+"piebald_blonde": {
+"name": "Piebald Blonde",
+"rare": true,
+"go": false
+},
+"piebald_grey": {
+"name": "Piebald Grey",
+"rare": true,
+"go": false
+},
+"pink": {
+"name": "Pink",
+"rare": false,
+"go": false
+},
+"porcelain": {
+"name": "Fabled Porcelain",
+"rare": true,
+"go": true
+},
+"pristine": {
+"name": "Pristine",
+"rare": false,
+"go": false
+},
+"pseudo_melanistic": {
+"name": "Pseudo Melanistic",
+"rare": true,
+"go": false
+},
+"pseudo_melanistic_white": {
+"name": "Pseudo Melanistic White",
+"rare": true,
+"go": false
+},
+"purplegrey": {
+"name": "Purple Grey",
+"rare": false,
+"go": false
+},
+"razorwind": {
+"name": "Fabled Razorwind",
+"rare": true,
+"go": true
+},
+"red": {
+"name": "Red",
+"rare": false,
+"go": false
+},
+"red_brown": {
+"name": "Red Brown",
+"rare": false,
+"go": false
+},
+"reddish_brown": {
+"name": "Reddish Brown",
+"rare": false,
+"go": false
+},
+"rosetted": {
+"name": "Rosetted",
+"rare": false,
+"go": false
+},
+"rosewash": {
+"name": "Fabled Rosewash",
+"rare": true,
+"go": true
+},
+"saffronglow": {
+"name": "Fabled Saffronglow",
+"rare": true,
+"go": true
+},
+"sand": {
+"name": "Sand",
+"rare": false,
+"go": false
+},
+"scarborne": {
+"name": "Fabled Scarborne",
+"rare": true,
+"go": true
+},
+"silver": {
+"name": "Silver",
+"rare": false,
+"go": false
+},
+"slate_grey": {
+"name": "Slate Grey",
+"rare": false,
+"go": false
+},
+"smoke": {
+"name": "Smoke",
+"rare": false,
+"go": false
+},
+"snow": {
+"name": "Snow",
+"rare": false,
+"go": false
+},
+"sombra": {
+"name": "Sombra",
+"rare": false,
+"go": false
+},
+"spirit": {
+"name": "Spirit",
+"rare": true,
+"go": false
+},
+"spotted": {
+"name": "Spotted",
+"rare": false,
+"go": false
+},
+"spotted_dark": {
+"name": "Spotted Dark",
+"rare": false,
+"go": false
+},
+"spotted_red": {
+"name": "Spotted Red",
+"rare": false,
+"go": false
+},
+"spring": {
+"name": "Spring",
+"rare": false,
+"go": false
+},
+"standard": {
+"name": "Standard",
+"rare": false,
+"go": false
+},
+"starthistle": {
+"name": "Fabled Starthistle",
+"rare": true,
+"go": true
+},
+"stormcloak": {
+"name": "Fabled Stormcloak",
+"rare": true,
+"go": true
+},
+"straw": {
+"name": "Straw",
+"rare": false,
+"go": false
+},
+"summer": {
+"name": "Summer",
+"rare": false,
+"go": false
+},
+"tan": {
+"name": "Tan",
+"rare": false,
+"go": false
+},
+"tapestry": {
+"name": "Fabled Tapestry",
+"rare": true,
+"go": true
+},
+"tawny": {
+"name": "Tawny",
+"rare": false,
+"go": false
+},
+"tone": {
+"name": "Two Tone",
+"rare": false,
+"go": false
+},
+"twinsoul": {
+"name": "Fabled Twinsoul",
+"rare": true,
+"go": true
+},
+"umbrafade": {
+"name": "Fabled Umbrafade",
+"rare": true,
+"go": true
+},
+"vanguard": {
+"name": "Fabled Vanguard",
+"rare": true,
+"go": true
+},
+"vellum": {
+"name": "Fabled Vellum",
+"rare": true,
+"go": true
+},
+"white": {
+"name": "White",
+"rare": false,
+"go": false
+},
+"white_brown": {
+"name": "White Brown",
+"rare": false,
+"go": false
+},
+"white_hybrid": {
+"name": "White Hybrid",
+"rare": true,
+"go": false
+},
+"white_morph": {
+"name": "White Morph",
+"rare": true,
+"go": false
+},
+"white_piebald": {
+"name": "White Piebald",
+"rare": true,
+"go": false
+},
+"white_stripeless": {
+"name": "White Stripeless",
+"rare": false,
+"go": false
+},
+"winter": {
+"name": "Winter",
+"rare": false,
+"go": false
+},
+"xmarkings": {
+"name": "X Markings",
+"rare": false,
+"go": false
+},
+"yellow": {
+"name": "Yellow",
+"rare": false,
+"go": false
+}
+}

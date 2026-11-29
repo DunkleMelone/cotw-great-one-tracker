@@ -233,7 +233,7 @@
     if (selected && !all.some(([k]) => k === selected)) extra = `<option value="${esc(selected)}" selected>${esc(spName(selected))}</option>`;
     return `${extra}<optgroup label="Great-One-Arten">${go.map(opt).join('')}</optgroup><optgroup label="Weitere Arten">${rest.map(opt).join('')}</optgroup>`;
   }
-  const furName = k => (S.db.labels.fur[String(k.var)] || {}).name;
+  const furName = k => (S.db.labels.fur[String(k.var)] || {}).name || (S.furs || {})[String(k.var)] || k.fur || '';
 
   // ---------- Navigation ----------
   document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
@@ -495,8 +495,8 @@
     const cur = S.db.labels.fur[hash] || {};
     openModal(`
       <h3>Fell benennen</h3>
-      <p class="muted" style="font-size:13px">Das Spiel speichert Felle nur als Code (#${esc(hash)}). Gib dem Fell einmal einen Namen. Alle Abschüsse mit diesem Fell, auch künftige, werden dann so angezeigt.</p>
-      <label class="field">Name <input id="mFn" value="${esc(cur.name || '')}" placeholder="z. B. Albino, Melanistic, Fabled …"></label>
+      <p class="muted" style="font-size:13px">Die meisten Felle erkennt der Tracker automatisch. Hier kannst du den Namen ändern (Code #${esc(hash)}) und festlegen, ob das Fell als ✨ Rare zählt. Das gilt für alle Abschüsse mit diesem Fell, auch künftige.</p>
+      <label class="field">Name <input id="mFn" value="${esc(cur.name || (S.furs || {})[hash] || '')}" placeholder="z. B. Albino, Melanistic, Fabled …"></label>
       <label class="check"><input type="checkbox" id="mRare" ${cur.rare ? 'checked' : ''}> ✨ Rares Fell (Kills damit automatisch als Rare markieren)</label>
       <div class="btns"><button id="mCancel">Abbrechen</button><button class="primary" id="mOk">Speichern</button></div>`, m => {
       m.querySelector('#mCancel').onclick = closeModal;
@@ -602,12 +602,28 @@
       <div class="card"><h2>Benannte Felle</h2>
         ${furs.length ? furs.map(([h, v]) => `<span class="tag on" style="color:${v.rare ? 'var(--rare)' : 'var(--text)'}" data-fur="${esc(h)}">${v.rare ? '✨ ' : ''}${esc(v.name || '#' + h)}</span>`).join('') : '<span class="muted">Noch keine. Klicke in der Kill-Liste auf „benennen“.</span>'}
       </div>
+      <div class="card" style="grid-column:1/-1"><h2>Diamant-Grenzen der Great-One-Arten</h2>
+        <p class="muted" style="font-size:13px">Ein Abschuss gilt als <b>💎 Diamant</b> ab der unteren Grenze und als <b>👑 Great One</b>, wenn er über dem Diamant-Maximum liegt. Fehlt das Maximum (z. B. bei neuen Arten), markiere das Great One von Hand oder trage die Werte hier ein.</p>
+        <table><thead><tr><th>Art</th><th class="num">Diamant ab</th><th class="num">Diamant-Maximum</th><th></th></tr></thead><tbody>
+        ${[...Object.entries(S.species), ...Object.entries(S.db.customSpecies)].filter(([, v]) => v.go).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([k, v]) => {
+          const ov = (S.db.speciesOverrides || {})[k] || {};
+          return `<tr data-th="${esc(k)}"><td>${esc(v.name)}${v.dhigh == null && ov.dhigh == null ? ' <span class="muted" style="font-size:12px">⚠ keine GO-Erkennung</span>' : ''}</td>
+            <td class="num"><input class="tl" type="number" step="0.01" style="width:100px" value="${ov.dlow ?? ''}" placeholder="${v.dlow ?? '–'}"></td>
+            <td class="num"><input class="th" type="number" step="0.01" style="width:100px" value="${ov.dhigh ?? ''}" placeholder="${v.dhigh ?? '–'}"></td>
+            <td><button class="small">Speichern</button></td></tr>`;
+        }).join('')}</tbody></table>
+        <p class="hint" style="text-align:left">Leere Felder = Standardwert (grau). Werte gelten für künftige Abschüsse.</p>
+      </div>
       <div class="card"><h2>Gefahrenzone</h2><button class="danger" id="btnReset">Alle Daten löschen</button></div>
     </div>`;
     $('#sSave').onclick = () => { act('settings', { settings: { saveDir: $('#sDir').value.trim(), autoStart: $('#sAuto').checked } }); toast('Gespeichert'); };
     $('#btnAddSp').onclick = () => { const v = $('#newSp').value.trim(); if (v) act('add_custom_species', { name: v }); };
     document.querySelectorAll('[data-rm]').forEach(x => x.onclick = () => act('remove_custom_species', { key: x.dataset.rm }));
     document.querySelectorAll('[data-fur]').forEach(x => x.onclick = () => labelFurModal(x.dataset.fur));
+    document.querySelectorAll('tr[data-th]').forEach(tr => tr.querySelector('button').onclick = () => {
+      act('species_thresholds', { key: tr.dataset.th, dlow: tr.querySelector('.tl').value, dhigh: tr.querySelector('.th').value });
+      toast('Grenzen gespeichert');
+    });
     $('#btnExport').onclick = () => {
       const blob = new Blob([JSON.stringify(S.db, null, 1)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
