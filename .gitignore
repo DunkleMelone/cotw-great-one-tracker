@@ -1,4 +1,4 @@
-# Persönliche Tracker-Daten
+# Persönliche Tracker-Daten (inkl. aus dem Spiel erzeugter Kartenbilder unter daten/maps)
 daten/
 *.tmp
 __pycache__/
