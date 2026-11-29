@@ -646,7 +646,7 @@
 "tahr": {
 "name": "Tahr",
 "en": "Tahr",
-"dlow": null,
+"dlow": 101.87,
 "dhigh": null,
 "go": true
 },
@@ -660,7 +660,7 @@
 "taruca": {
 "name": "Taruca",
 "en": "Taruca",
-"dlow": null,
+"dlow": 101.66,
 "dhigh": null,
 "go": true
 }
