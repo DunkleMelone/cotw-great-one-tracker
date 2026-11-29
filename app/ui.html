@@ -542,7 +542,17 @@
   $('#btnNewGrind').onclick = () => grindModal(null);
 
   // ---------- Karte & Reservate ----------
-  const ZT = { drink: { c: '#2f8fff', n: 'Trinken', i: '💧', rgb: [40, 140, 255] }, feed: { c: '#5fd35a', n: 'Fressen', i: '🌿', rgb: [80, 220, 70] }, rest: { c: '#e08a2c', n: 'Ruhen', i: '🛏', rgb: [235, 140, 40] }, other: { c: '#999', n: 'Sonstige', i: '•', rgb: [150, 150, 150] } };
+  // Standardfarben: bewusst Töne, die auf den Reservatskarten (Wasser blau, Gelände grün/braun/grau) kaum vorkommen
+  const DEFAULT_COLORS = { habitat: '#ff2fd2', feed: '#ff6a00', drink: '#fff200', rest: '#ffffff', go: '#ff1744' };
+  const COLOR_LABELS = { habitat: '▩ Lebensraum', feed: '🌿 Fressen', drink: '💧 Trinken', rest: '🛏 Ruhen', go: '👑 Great-One-Herde' };
+  const ZT = { drink: { n: 'Trinken', i: '💧' }, feed: { n: 'Fressen', i: '🌿' }, rest: { n: 'Ruhen', i: '🛏' }, other: { c: '#999', n: 'Sonstige', i: '•', rgb: [150, 150, 150] } };
+  const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  function mapColors() { return { ...DEFAULT_COLORS, ...((S.db.settings || {}).mapColors || {}), ...(M.pendingColors || {}) }; }
+  function mapOpacity() { return M.pendingOpacity ?? (S.db.settings || {}).mapOpacity ?? 1; }
+  function applyColors() {
+    const c = mapColors();
+    for (const k of ['drink', 'feed', 'rest']) { ZT[k].c = c[k]; ZT[k].rgb = hexRgb(c[k]); }
+  }
   const M = { reserve: null, species: '', types: { drink: true, feed: true, rest: true }, habitat: true, dots: true, hour: null, goOnly: false, vb: null, data: null, dataKey: '', hab: {}, habImg: {} };
   const fmtH = h => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
   const activeAt = (z, h) => { const a = z.from, b = z.to; return a <= b ? (h >= a && h < b) : (h >= a || h < b); };
@@ -573,7 +583,8 @@
   }
   // Lebensraum-Ebenen als halbtransparentes Bild rendern
   function habitatImage(hb) {
-    const key = [hb.x0, hb.z0, M.habitat, M.types.feed, M.types.drink, M.types.rest].join(':') + ':' + M.species;
+    const cols = mapColors(), op = mapOpacity();
+    const key = [hb.x0, hb.z0, M.habitat, M.types.feed, M.types.drink, M.types.rest, JSON.stringify(cols), op].join(':') + ':' + M.species;
     if (M.habImg[key]) return M.habImg[key];
     const c = document.createElement('canvas'); c.width = hb.w; c.height = hb.h;
     const ctx = c.getContext('2d'), img = ctx.createImageData(hb.w, hb.h), px = img.data;
@@ -587,7 +598,8 @@
         if (X >= 0 && Y >= 0 && X < hb.w && Y < hb.h) near[Y * hb.w + X] = 1;
       }
     }
-    const order = [['spawn', M.habitat, [255, 225, 60], 70], ['feed', M.types.feed, ZT.feed.rgb, 150], ['rest', M.types.rest, ZT.rest.rgb, 160], ['drink', M.types.drink, ZT.drink.rgb, 200]];
+    const A = a => Math.max(0, Math.min(255, Math.round(a * op)));
+    const order = [['spawn', M.habitat, hexRgb(cols.habitat), A(55)], ['rest', M.types.rest, hexRgb(cols.rest), A(85)], ['feed', M.types.feed, hexRgb(cols.feed), A(160)], ['drink', M.types.drink, hexRgb(cols.drink), A(230)]];
     for (const [name, on, rgb, a] of order) {
       const w = hb.layers[name]; if (!on || !w) continue;
       for (let i = 0; i < hb.w * hb.h; i++) if (bit(w, i) && (name === 'spawn' || !sp || near[i])) { const j = i * 4; px[j] = rgb[0]; px[j + 1] = rgb[1]; px[j + 2] = rgb[2]; px[j + 3] = a; }
@@ -603,6 +615,8 @@
   }
 
   async function renderMapView() {
+    applyColors();
+    const cols = mapColors();
     const pops = S.populations || [];
     const mr = S.mapReserves || {};
     const zr = S.zoneReserves || {};
@@ -632,7 +646,7 @@
         <select id="mSp"><option value="">Art wählen …</option></select>
       </div>
       <div class="toolbar" style="justify-content:flex-start;align-items:center;margin-bottom:10px">
-        <label class="check" style="margin:0"><input type="checkbox" id="mHab" ${M.habitat ? 'checked' : ''}> <span style="color:#ffe13c">▩ Lebensraum</span></label>
+        <label class="check" style="margin:0"><input type="checkbox" id="mHab" ${M.habitat ? 'checked' : ''}> <span style="color:${cols.habitat}">▩ Lebensraum</span></label>
         ${['drink', 'feed', 'rest'].map(k => `<label class="check" style="margin:0"><input type="checkbox" data-zt="${k}" ${M.types[k] ? 'checked' : ''}> <span style="color:${ZT[k].c}">${ZT[k].i} ${ZT[k].n}</span></label>`).join('')}
         <label class="check" style="margin:0"><input type="checkbox" id="mDots" ${M.dots ? 'checked' : ''}> ● entdeckte Zonen</label>
         <label class="check" style="margin:0"><input type="checkbox" id="mGoOnly" ${M.goOnly ? 'checked' : ''}> 👑 nur Great-One-Herde</label>
@@ -642,6 +656,12 @@
         <input type="range" id="mHour" min="0" max="23.5" step="0.5" value="${M.hour ?? 6}" style="flex:1;min-width:160px" ${M.hour == null ? 'disabled' : ''}>
         <b id="mHourTxt" style="min-width:110px">${M.hour == null ? '' : '🕒 ' + fmtH(M.hour) + ' Uhr'}</b>
         <button class="small" id="mReset">⟲ Ansicht</button>
+        <button class="small" id="mColBtn">🎨 Farben</button>
+      </div>
+      <div id="mColPanel" class="toolbar" style="justify-content:flex-start;align-items:center;margin-bottom:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);${M.colorsOpen ? '' : 'display:none'}">
+        ${Object.keys(DEFAULT_COLORS).map(k => `<label class="check" style="margin:0;gap:6px"><input type="color" data-col="${k}" value="${cols[k]}" style="width:34px;height:26px;padding:0;border:none;background:none;cursor:pointer"> ${COLOR_LABELS[k]}</label>`).join('')}
+        <label class="check" style="margin:0;gap:6px">Deckkraft <input type="range" id="mOpac" min="0.3" max="2" step="0.1" value="${mapOpacity()}" style="width:110px"></label>
+        <button class="small" id="mColReset">Standardfarben</button>
       </div>
       <div id="mapWrap" style="position:relative;background:#050605;border:1px solid var(--line);border-radius:10px;height:680px;overflow:hidden;cursor:grab"></div>
       <div id="mapInfo" class="muted" style="font-size:13px;margin-top:8px"></div>
@@ -657,6 +677,31 @@
     $('#mAllT').onchange = e => { M.hour = e.target.checked ? null : +$('#mHour').value; $('#mHour').disabled = e.target.checked; drawMap(); };
     $('#mHour').oninput = e => { M.hour = +e.target.value; drawMap(); };
     $('#mReset').onclick = () => { M.vb = null; drawMap(); };
+    $('#mColBtn').onclick = () => { M.colorsOpen = !M.colorsOpen; $('#mColPanel').style.display = M.colorsOpen ? '' : 'none'; };
+    // Farben sofort anwenden, kurz danach dauerhaft speichern
+    const saveColors = () => {
+      clearTimeout(M.colTimer);
+      M.colTimer = setTimeout(async () => {
+        const settings = {};
+        if (M.pendingColors) settings.mapColors = { ...((S.db.settings || {}).mapColors || {}), ...M.pendingColors };
+        if (M.pendingOpacity != null) settings.mapOpacity = M.pendingOpacity;
+        await act('settings', { settings });
+        M.pendingColors = null; M.pendingOpacity = null;
+      }, 600);
+    };
+    const recolor = () => {
+      applyColors(); const c = mapColors();
+      $('#mHab').nextElementSibling.style.color = c.habitat;
+      document.querySelectorAll('[data-zt]').forEach(x => x.nextElementSibling.style.color = c[x.dataset.zt]);
+      drawMap(); saveColors();
+    };
+    document.querySelectorAll('[data-col]').forEach(inp => inp.oninput = () => { M.pendingColors = { ...(M.pendingColors || {}), [inp.dataset.col]: inp.value }; recolor(); });
+    $('#mOpac').oninput = e => { M.pendingOpacity = +e.target.value; recolor(); };
+    $('#mColReset').onclick = async () => {
+      M.pendingColors = null; M.pendingOpacity = null; clearTimeout(M.colTimer);
+      await act('settings', { settings: { mapColors: {}, mapOpacity: 1 } });
+      renderMapView();
+    };
     $('#mSp').onchange = e => { M.species = e.target.value; drawMap(); };
     await loadZones();
     if (!M.species) {
@@ -687,6 +732,8 @@
       const w = Math.max(x1 - x0, z1 - z0) * 1.05;
       M.vb = [(x0 + x1) / 2 - w / 2, (z0 + z1) / 2 - w / 2, w, w];
     }
+    applyColors();
+    const cols = mapColors();
     const vis = M.dots ? all.filter(z => (M.types[z.type] ?? true) && (!M.species || z.species === M.species) && (!M.goOnly || goIds.has(z.id))) : [];
     const r = M.vb[2] / 170;
     const bg = quad ? `<image href="/api/map.png?reserve=${M.reserve}" x="${quad[0]}" y="${quad[1]}" width="16384" height="16384" preserveAspectRatio="none"/>` : '';
@@ -694,13 +741,13 @@
     const dots = vis.map(z => {
       const on = M.hour == null || activeAt(z, M.hour), go = goIds.has(z.id), c = (ZT[z.type] || ZT.other).c;
       return `<g opacity="${on ? 1 : 0.15}">
-        ${go ? `<circle cx="${z.x}" cy="${z.z}" r="${r * 2.1}" fill="none" stroke="#f2c94c" stroke-width="${r * 0.6}"/>` : ''}
-        <circle cx="${z.x}" cy="${z.z}" r="${r}" fill="${c}" stroke="#fff" stroke-width="${r * 0.25}">
+        ${go ? `<circle cx="${z.x}" cy="${z.z}" r="${r * 2.2}" fill="none" stroke="#000" stroke-width="${r * 0.9}"/><circle cx="${z.x}" cy="${z.z}" r="${r * 2.2}" fill="none" stroke="${cols.go}" stroke-width="${r * 0.55}"/>` : ''}
+        <circle cx="${z.x}" cy="${z.z}" r="${r}" fill="${c}" stroke="#000" stroke-width="${r * 0.35}">
           <title>${esc(spName(z.species))} – ${(ZT[z.type] || ZT.other).n}\n${fmtH(z.from)} – ${fmtH(z.to)} Uhr${go ? '\n👑 Great-One-Herde' : ''}</title></circle></g>`;
     }).join('');
     wrap.innerHTML = `<svg id="mapSvg" viewBox="${M.vb.join(' ')}" style="width:100%;height:100%;display:block" preserveAspectRatio="xMidYMid meet">${bg}${ov}${dots}</svg>
       <div style="position:absolute;left:10px;bottom:8px;font-size:12px;color:#ccc;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:6px">
-        <span style="color:#ffe13c">▩ Lebensraum</span> · <span style="color:${ZT.feed.c}">▩ Fressen</span> · <span style="color:${ZT.drink.c}">▩ Trinken</span> · <span style="color:${ZT.rest.c}">▩ Ruhen</span> · ● entdeckte Zone</div>`;
+        <span style="color:${cols.habitat}">▩ Lebensraum</span> · <span style="color:${cols.feed}">▩ Fressen</span> · <span style="color:${cols.drink}">▩ Trinken</span> · <span style="color:${cols.rest}">▩ Ruhen</span> · ● entdeckte Zone · <span style="color:${cols.go}">◯ Great-One-Herde</span></div>`;
     const active = M.hour == null ? vis : vis.filter(z => activeAt(z, M.hour));
     $('#mapInfo').textContent = [
       M.species ? spName(M.species) + (hb ? ': Lebensraum aus den Spieldaten' : ': keine Lebensraumdaten') : 'Wähle eine Art für die Lebensraum-Flächen',

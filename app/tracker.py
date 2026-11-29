@@ -598,7 +598,8 @@ def do_action(p):
         db["unassigned"] = []
     elif a == "settings":
         db["settings"].update({k: v for k, v in p.get("settings", {}).items()
-                               if k in ("saveDir", "autoStart", "notifySpawn", "notifyKill", "sound")})
+                               if k in ("saveDir", "autoStart", "notifySpawn", "notifyKill", "sound",
+                                        "mapColors", "mapOpacity")})
     elif a == "import":
         data = p["data"]
         if not isinstance(data.get("grinds"), list):
