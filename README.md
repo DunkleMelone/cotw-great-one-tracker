@@ -16,13 +16,17 @@ Das Konsolenfenster muss offen bleiben, solange getrackt wird.
 - **Diamant und Great One:** Erkennung über die Punktzahl (Diamant-Grenzen pro Art). Ein Great One startet den Zähler neu.
 - **Manuelle Buttons und Tasten** für Kills, die nicht aufgebrochen werden: `M`/`1` Bulle, `F`/`2` Weibchen, `D`/`3` Diamant, `R`/`4` Rare, `G` Great One, `Z` Rückgängig.
 - **Grinds** pro Art und Reservat, mehrere gleichzeitig. Dazu Statistik (Ø Kills pro Great One, bester Grind), Verlauf und JSON-Backup.
-- **Unbekannte Arten** (z. B. aus neuen DLCs) und **Felle** kann man einmal benennen. Felle lassen sich als „Rare“ markieren und werden danach automatisch erkannt.
+- **Fellerkennung:** 214 Fellvarianten aus den Spieldaten, darunter 75 Great-One-Fabelfelle. Ein Great One wird auch am Fabelfell erkannt. Rare-Felle werden automatisch markiert.
+- **Great-One-Spawn-Benachrichtigung:** Der Tracker liest die Tierpopulationen (`animal_population_N`). Taucht dort ein Great One auf, gibt es eine Windows-Benachrichtigung mit Ton.
+- **Karte & Reservate:** Übersicht der Great-One-Arten pro Reservat (Anzahl, lebende Diamanten, Top-Punkte, Great Ones). Dazu eine Karte deiner entdeckten Bedürfniszonen (Trinken, Fressen, Ruhen) mit Zeiten, Uhrzeit-Filter und Hervorhebung der Zonen einer Great-One-Herde.
+- **Unbekannte Arten** (z. B. aus neuen DLCs) kann man einmal benennen.
 
 ## Grenzen
 
 - Nicht aufgebrochene Kills stehen nicht im Spielstand und müssen per Button gezählt werden.
 - Das Geschlecht wird im Jagdlog nicht gespeichert.
-- Felle speichert das Spiel nur als Hash-Code.
+- Die Population schreibt das Spiel nicht live, sondern z. B. beim Verlassen des Reservats, beim Schnellreisen oder beim Beenden. Ein Spawn wird erst dann gemeldet.
+- Die Karte zeigt nur Zonen, die du im Spiel schon entdeckt hast. Ein Hintergrundbild der Reservatskarte gibt es nicht, nur ein 1-km-Raster.
 
 ## Technik
 
