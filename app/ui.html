@@ -149,7 +149,7 @@
   <h1>👑 Great One Tracker</h1>
   <div class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">verbinde …</span></div>
   <div id="hdrCounter" class="hdr-counter" title="Zum Grind"></div>
-  <button id="btnCompact" class="small" title="Kompaktes Fenster für den zweiten Monitor öffnen">📟 Kompakt</button>
+  <button id="btnCompact" class="small" hidden title="Zurück zur Kompaktansicht">📟 Kompakt</button>
   <nav>
     <button data-view="grind" class="active">Grind</button>
     <button data-view="map">Karte &amp; Reservate</button>
@@ -488,13 +488,22 @@
   $('#hdrCounter').onclick = () => document.querySelector('nav button[data-view=grind]').click();
 
   // ---------- Kompaktmodus ----------
-  const COMPACT = new URLSearchParams(location.search).has('compact');
-  if (COMPACT) { document.body.classList.add('compact'); $('#compact').hidden = false; document.title = 'GO Tracker – Kompakt'; }
-  else window.name = 'cotw_main';
-  $('#btnCompact').onclick = () => {
-    const w = window.open('/?compact=1', 'cotw_compact', 'popup=yes,width=400,height=720');
-    if (!w) toast('Popup wurde blockiert. Bitte Popups für den Tracker erlauben.');
-  };
+  // Automatisch: Ist das Fenster schmal (z. B. auf dem zweiten Monitor), zeigt die App die Kompaktansicht.
+  // Mit „⤢ Voll“ bzw. dem Karten-Button lässt sich im schmalen Fenster vorübergehend die Vollansicht öffnen.
+  const compactMQ = window.matchMedia('(max-width: 620px)');
+  let COMPACT = false, forceFull = false;
+  function applyLayout() {
+    if (!compactMQ.matches) forceFull = false;
+    COMPACT = compactMQ.matches && !forceFull;
+    document.body.classList.toggle('compact', COMPACT);
+    $('#compact').hidden = !COMPACT;
+    $('#btnCompact').hidden = !(compactMQ.matches && forceFull);
+    render(true);
+  }
+  compactMQ.addEventListener('change', applyLayout);
+  $('#btnCompact').onclick = () => { forceFull = false; applyLayout(); };
+  function openFull() { forceFull = true; applyLayout(); }
+  applyLayout();
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} min` : `vor ${Math.floor(m / 60)} h ${m % 60} min`; };
   function renderCompact() {
     const act = active(), g = selGrind(), st = S.status;
@@ -534,14 +543,11 @@
       $('#compact').querySelectorAll('.kbtn[data-k]').forEach(b => b.onclick = () => addKill(b.dataset.k));
       $('#cUndo').onclick = undo;
       if ($('#cSel')) $('#cSel').onchange = e => act('select', { id: e.target.value });
-      $('#cMap').onclick = () => {
-        if (window.opener && !window.opener.closed && window.opener.showGrindMapById) { window.opener.showGrindMapById(g.id); window.opener.focus(); }
-        else window.open('/?map=' + g.id, 'cotw_main');
-      };
+      $('#cMap').onclick = () => { openFull(); window.showGrindMapById(g.id); };
     }
-    $('#cExit').onclick = () => { if (window.opener && !window.opener.closed) { window.opener.focus(); window.close(); } else location.href = '/'; };
+    $('#cExit').onclick = openFull;
   }
-  if (COMPACT) setInterval(() => { if (S && !modalOpen()) renderCompact(); }, 30000);  // "vor x min" aktualisieren
+  setInterval(() => { if (COMPACT && S && !modalOpen()) renderCompact(); }, 30000);  // "vor x min" aktualisieren
 
   function addKill(type) {
     const g = selGrind();
