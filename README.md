@@ -21,7 +21,8 @@ Das Konsolenfenster muss offen bleiben, solange getrackt wird.
 - **Karte & Reservate:** Übersicht der Great-One-Arten pro Reservat (Anzahl, lebende Diamanten, Top-Punkte, Great Ones). Dazu die echte Reservatskarte mit:
   - **Lebensraum pro Art** und den Bereichen zum Fressen, Trinken und Ruhen (aus den Spawn-Maps des Spiels, für alle 19 Reservate),
   - deinen **entdeckten Bedürfniszonen** mit Uhrzeiten und Uhrzeit-Filter,
-  - Hervorhebung der Zonen einer Great-One-Herde.
+  - Hervorhebung der Zonen einer Great-One-Herde,
+  - **Trinkzeiten** (dazu Fress- und Ruhezeiten) aller Arten des Reservats. Die Zeiten sind pro Art im ganzen Spiel gleich, deshalb übernimmt der Tracker sie aus den entdeckten Zonen aller Reservate. Die Trinkzeit steht auch im Grind und in der Kompaktansicht.
   Kartenbild und Lebensräume liest der Tracker beim ersten Aufruf aus der lokalen Spielinstallation (`archives_win64`) und speichert sie unter `daten/maps`. Spieldateien werden nicht verändert und nicht ins Repository übernommen.
 - **Unbekannte Arten** (z. B. aus neuen DLCs) kann man einmal benennen.
 

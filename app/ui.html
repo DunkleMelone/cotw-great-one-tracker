@@ -129,6 +129,13 @@
   .c-title b { font-size: 18px; }
   .c-title div { color: var(--muted); font-size: 12px; }
   .c-count { text-align: center; font-size: min(30vw, 150px); font-weight: 800; line-height: 1; color: var(--accent2); font-variant-numeric: tabular-nums; margin: 6px 0 0; }
+  .c-title .c-drink { color: var(--text); font-size: 14px; margin-top: 4px; }
+  .needtimes { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+  .need { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font-size: 13px; }
+  .need.drink { border-color: #4fc3f7; font-size: 15px; box-shadow: 0 0 0 1px rgba(79,195,247,.25) inset; }
+  .need.drink b { color: #4fc3f7; }
+  .drinktab td.now { color: #4fc3f7; font-weight: 700; }
+  .drinktab tr.sel td { background: rgba(79,195,247,.10); }
   .c-lbl { text-align: center; color: var(--muted); font-size: 12px; margin-bottom: 10px; }
   .c-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .c-btns .kbtn { padding: 14px 4px; font-size: 15px; }
@@ -404,6 +411,7 @@
             <button id="btnEndGrind">Grind beenden</button>
           </div>
         </div>
+        ${needTimesHtml(g.species)}
         <div class="counter">
           <div class="big ${Date.now() - newKillT < 1500 ? 'flash' : ''}">${fmtNum(s.sinceGo)}</div>
           <div class="lbl">${s.gos ? 'Kills seit dem letzten Great One' : 'Kills auf dem Weg zum Great One'}</div>
@@ -522,7 +530,8 @@
           ${act.length > 1 ? `<select id="cSel">${act.map(x => `<option value="${x.id}" ${x.id === g.id ? 'selected' : ''}>${esc(spName(x.species))} – ${esc(x.reserve || '–')}</option>`).join('')}</select>` : '<span style="flex:1"></span>'}
           <button class="small" id="cMap" title="Karte mit Zonen und Zeiten im Hauptfenster öffnen">🗺</button>
           ${exit}</div>
-        <div class="c-title"><b>${esc(spName(g.species))}</b><div>📍 ${esc(g.reserve || '–')}</div></div>
+        <div class="c-title"><b>${esc(spName(g.species))}</b><div>📍 ${esc(g.reserve || '–')}</div>
+          <div class="c-drink">💧 ${winsTxt(g.species, 'drink') ? 'Trinkt <b>' + winsTxt(g.species, 'drink') + '</b>' : 'Trinkzeit noch unbekannt'}</div></div>
         <div class="c-count ${Date.now() - newKillT < 1500 ? 'flash' : ''}">${fmtNum(s.sinceGo)}</div>
         <div class="c-lbl">${s.gos ? 'Kills seit dem letzten Great One' : 'Kills auf dem Weg zum Great One'}</div>
         <div class="c-btns">
@@ -754,6 +763,16 @@
   const fmtH = h => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
   const activeAt = (z, h) => { const a = z.from, b = z.to; return a <= b ? (h >= a && h < b) : (h >= a || h < b); };
 
+  // ---------- Bedürfniszeiten (pro Art im ganzen Spiel gleich, aus allen entdeckten Zonen) ----------
+  const fmtWin = w => w[0] === 0 && w[1] === 24 ? 'ganztägig' : `${fmtH(w[0])}–${fmtH(w[1])}`;
+  const needWins = (sp, t) => ((S.needTimes || {})[sp] || {})[t] || [];
+  const winsTxt = (sp, t) => { const w = needWins(sp, t); return w.length ? w.map(fmtWin).join(', ') + ' Uhr' : ''; };
+  function needTimesHtml(sp) {
+    const parts = ['drink', 'feed', 'rest'].map(t => winsTxt(sp, t) ? `<span class="need ${t}">${ZT[t].i} <b>${ZT[t].n}</b> ${winsTxt(sp, t)}</span>` : '').filter(Boolean);
+    return parts.length && winsTxt(sp, 'drink') ? `<div class="needtimes">${parts.join('')}</div>`
+      : `<div class="needtimes">${parts.join('')}<span class="need muted">💧 Trinkzeit noch unbekannt: Entdecke im Spiel eine Trinkzone dieser Art (egal in welchem Reservat), dann steht sie hier.</span></div>`;
+  }
+
   async function loadZones() {
     const key = M.reserve + ':' + S.rev;
     if (M.dataKey === key) return;
@@ -862,6 +881,7 @@
       </div>
       <div id="mapWrap" style="position:relative;background:#050605;border:1px solid var(--line);border-radius:10px;height:680px;overflow:hidden;cursor:grab"></div>
       <div id="mapInfo" class="muted" style="font-size:13px;margin-top:8px"></div>
+      <div class="card" style="margin-top:12px;background:var(--panel2)"><h2 id="dtTitle">💧 Trinkzeiten</h2><div id="drinkTimes"></div></div>
       <div class="card" style="margin-top:12px;background:var(--panel2)"><h2 id="zlTitle">Entdeckte Zonen</h2><div id="zoneList" class="kill-list" style="max-height:260px"></div></div>
       <p class="hint" style="text-align:left">Karte und Lebensräume liest der Tracker direkt aus deiner Spielinstallation. Die farbigen Flächen zeigen, wo eine Art lebt (gelb) und wo sie fressen, trinken oder ruhen kann. Die Punkte sind die Zonen, die du schon entdeckt hast, mit Uhrzeiten. Mausrad = Zoom, Ziehen = Verschieben.</p></div>`;
     $('#view-map').innerHTML = html;
@@ -951,6 +971,17 @@
       M.dots ? `${vis.length} entdeckte Zonen${M.hour == null ? '' : `, ${active.length} um ${fmtH(M.hour)} Uhr aktiv`}` : '',
       goIds.size ? `${[...goIds].filter(id => all.some(z => z.id === id)).length} Zonen der Great-One-Herde entdeckt` : ''
     ].filter(Boolean).join(' · ');
+    // Trinkzeiten aller Arten dieses Reservats
+    const dtRows = sps.map(k => ({ k, w: needWins(k, 'drink') }))
+      .sort((a, b) => (b.k === M.species) - (a.k === M.species) || (!a.w.length) - (!b.w.length) || ((a.w[0] || [0])[0] - (b.w[0] || [0])[0]) || spName(a.k).localeCompare(spName(b.k)));
+    const nowDrink = k => M.hour != null && needWins(k, 'drink').some(w => activeAt({ from: w[0], to: w[1] }, M.hour));
+    $('#dtTitle').textContent = M.hour == null ? '💧 Trinkzeiten der Arten in diesem Reservat' : `💧 Trinkzeiten · um ${fmtH(M.hour)} Uhr trinken: ${sps.filter(nowDrink).map(spName).join(', ') || 'keine bekannte Art'}`;
+    $('#drinkTimes').innerHTML = dtRows.length ? `<table class="drinktab"><thead><tr><th>Art</th><th>💧 Trinken</th><th>🌿 Fressen</th><th>🛏 Ruhen</th></tr></thead><tbody>${dtRows.map(({ k }) => `
+      <tr class="${k === M.species ? 'sel' : ''}"><td>${(spInfo(k) || {}).go ? '👑 ' : ''}${esc(spName(k))}</td>
+      <td class="${nowDrink(k) ? 'now' : ''}"><b>${winsTxt(k, 'drink') || '<span class="muted">unbekannt</span>'}</b></td>
+      <td class="muted">${winsTxt(k, 'feed') || '–'}</td><td class="muted">${winsTxt(k, 'rest') || '–'}</td></tr>`).join('')}</tbody></table>
+      <p class="hint" style="text-align:left">Die Zeiten gelten pro Art im ganzen Spiel. Der Tracker übernimmt sie aus allen Zonen, die du in irgendeinem Reservat entdeckt hast. „Unbekannt“ heißt: Für diese Art hast du noch keine Trinkzone gefunden.</p>`
+      : '<div class="empty">Keine Arten für dieses Reservat bekannt.</div>';
     const list = (M.hour == null ? vis : active).slice().sort((a, b) => (goIds.has(b.id) - goIds.has(a.id)) || a.from - b.from);
     $('#zlTitle').textContent = M.hour == null ? `Entdeckte Zonen (${list.length})` : `Um ${fmtH(M.hour)} Uhr aktive Zonen (${list.length})`;
     $('#zoneList').innerHTML = list.length ? `<table><thead><tr><th>Art</th><th>Typ</th><th>Zeit</th></tr></thead><tbody>${list.slice(0, 300).map(z => `

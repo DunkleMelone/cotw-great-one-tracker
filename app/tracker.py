@@ -316,6 +316,34 @@ def read_need_zones(path: Path):
     return out
 
 
+def _merge_windows(wins):
+    """Fasst aneinandergrenzende Zeitfenster zusammen, z. B. 21–0 + 0–3 + 3–6 -> 21–6."""
+    wins = sorted({(f % 24, t % 24) for f, t in wins})
+    changed = True
+    while changed and len(wins) > 1:
+        changed = False
+        for i, (f1, t1) in enumerate(wins):
+            j = next((j for j, (f2, _) in enumerate(wins) if j != i and f2 == t1), None)
+            if j is not None:
+                t2 = wins[j][1]
+                if t2 == f1:          # ganzer Tag
+                    return [[0, 24]]
+                wins = [w for k, w in enumerate(wins) if k not in (i, j)] + [(f1, t2)]
+                changed = True
+                break
+    return sorted([list(w) for w in wins], key=lambda w: w[0])
+
+
+def need_times():
+    """Zeitfenster je Art und Bedürfnis aus allen entdeckten Zonen (die Zeiten sind pro Art im ganzen Spiel gleich)."""
+    acc = {}
+    for zones in zone_cache.values():
+        for z in zones:
+            if z["species"] and z["type"] != "other":
+                acc.setdefault(z["species"], {}).setdefault(z["type"], set()).add((z["from"], z["to"]))
+    return {sp: {t: _merge_windows(w) for t, w in types.items()} for sp, types in acc.items()}
+
+
 def check_great_one_spawns(summary):
     """Meldet Great Ones, die neu in einer Population auftauchen."""
     db = store.db
@@ -689,6 +717,7 @@ class Handler(BaseHTTPRequestHandler):
                                    "mapReserves": {k: RESERVES.get(int(k), f"Reservat {k}") for k in SPAWN_MAPS},
                                    "reserveNames": {str(k): v for k, v in RESERVES.items()},
                                    "speciesReserves": species_reserves(),
+                                   "needTimes": need_times(),
                                    "zoneReserves": {str(k): {"name": RESERVES.get(k, f"Reservat {k}"), "count": len(v)}
                                                     for k, v in zone_cache.items() if v}},
                                   ensure_ascii=False)
