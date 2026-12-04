@@ -13,8 +13,17 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
 PORT = int(os.environ.get("COTW_TRACKER_PORT", 8765))
-APP_DIR = Path(__file__).resolve().parent
-DATA_DIR = Path(os.environ.get("COTW_TRACKER_DATA") or (APP_DIR.parent / "daten"))
+FROZEN = getattr(sys, "frozen", False)   # als .exe (PyInstaller) gestartet
+# Programmdateien: in der exe entpackt (sys._MEIPASS) bzw. neben tracker.py
+APP_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+# Daten: Ordner "daten" neben der exe bzw. im Projektordner
+DATA_DIR = Path(os.environ.get("COTW_TRACKER_DATA") or
+                ((Path(sys.executable).resolve().parent if FROZEN else APP_DIR.parent) / "daten"))
+if sys.stdout is None or sys.stderr is None:   # exe ohne Konsole: Ausgaben in eine Logdatei
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    sys.stdout = sys.stderr = open(DATA_DIR / "tracker.log", "a", encoding="utf-8", buffering=1)
+IDLE_EXIT_SECONDS = int(os.environ.get("COTW_TRACKER_IDLE", 240))  # exe: beenden, wenn so lange kein Fenster mehr nachgefragt hat
+last_client = [0.0]
 DATA_FILE = DATA_DIR / "tracker_data.json"
 UI_FILE = APP_DIR / "ui.html"
 SPECIES = json.loads((APP_DIR / "species.json").read_text(encoding="utf-8"))
@@ -705,7 +714,8 @@ class Handler(BaseHTTPRequestHandler):
         if urlparse(self.path).path in ("/", "/index.html"):
             return self._send(200, UI_FILE.read_bytes(), "text/html; charset=utf-8")
         if self.path.startswith("/api/state"):
-            since = self.path.partition("since=")[2]
+            last_client[0] = time.time()
+            since =self.path.partition("since=")[2]
             with store.lock:
                 if since and since == str(store.rev):
                     return self._send(200, json.dumps({"rev": store.rev, "unchanged": True}))
@@ -812,10 +822,22 @@ def main():
     print("=" * 56)
     print("  Great One Tracker läuft:", url)
     print("  Daten:", DATA_FILE)
-    print("  Dieses Fenster offen lassen. Beenden mit Strg+C.")
+    print("  Dieses Fenster offen lassen. Beenden mit Strg+C." if not FROZEN else "  Beendet sich, wenn das Tracker-Fenster geschlossen ist.")
     print("=" * 56)
     if "--no-window" not in sys.argv:
         open_app_window(url)
+    if FROZEN and "--keep-running" not in sys.argv:
+        # Ohne Konsole gibt es kein Strg+C: Dienst beenden, sobald kein Fenster mehr abfragt
+        def idle_guard():
+            started = time.time()
+            while True:
+                time.sleep(min(15, IDLE_EXIT_SECONDS))
+                ref = last_client[0] or started
+                if time.time() - ref > IDLE_EXIT_SECONDS:
+                    print(time.strftime("%Y-%m-%d %H:%M:%S"), "Kein Fenster mehr offen, Tracker beendet sich.")
+                    server.shutdown()
+                    return
+        threading.Thread(target=idle_guard, daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

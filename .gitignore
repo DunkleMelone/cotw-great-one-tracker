@@ -3,3 +3,9 @@ daten/
 *.tmp
 __pycache__/
 *.pyc
+
+# exe-Build
+build/
+.build-venv/
+*.exe
+*.spec

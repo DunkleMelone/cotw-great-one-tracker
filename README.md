@@ -4,11 +4,13 @@ Kill-Tracker für Great-One-Grinds. Er liest den Spielstand mit und zählt jeden
 
 ## Start
 
-1. [Python 3](https://www.python.org/downloads/) installieren. Zusatzpakete braucht es nicht.
-2. `Tracker starten.bat` doppelklicken.
-3. Die App öffnet sich als eigenes Fenster (Edge, Chrome oder Brave im App-Modus) unter `http://127.0.0.1:8765`.
+**Als exe (empfohlen):** `Great One Tracker.exe` doppelklicken. Die App öffnet sich als eigenes Fenster (Edge, Chrome oder Brave im App-Modus). Es gibt kein Konsolenfenster. Wird das Tracker-Fenster geschlossen, beendet sich der Tracker nach ein paar Minuten von selbst. Ein zweiter Doppelklick, während er noch läuft, öffnet nur das Fenster wieder. Die Daten liegen im Ordner `daten` neben der exe, das Log in `daten/tracker.log`.
 
-Das Konsolenfenster muss offen bleiben, solange getrackt wird.
+Die exe selbst bauen (Python 3 nötig, PyInstaller wird automatisch in `.build-venv` installiert):
+
+    python tools/build_exe.py
+
+**Mit Python:** `Tracker starten.bat` doppelklicken. Das Konsolenfenster muss dann offen bleiben, solange getrackt wird.
 
 ## Funktionen
 
