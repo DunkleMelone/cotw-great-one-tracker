@@ -4,7 +4,7 @@ Great One Tracker – theHunter: Call of the Wild
 Überwacht den Spielstand (hunting_log_adf) und trägt jeden aufgebrochenen
 Abschuss automatisch in den passenden Grind ein. Nur Python-Standardbibliothek.
 
-Start:  python tracker.py      (oder "Tracker starten.bat")
+Start:  "Great One Tracker.exe" oder  python app/tracker.py
 UI:     http://127.0.0.1:8765
 """
 import base64, json, math, os, struct, sys, threading, time, uuid, zlib, shutil, subprocess, webbrowser
@@ -191,7 +191,9 @@ def blank_db():
     return {"version": 2, "grinds": [], "unassigned": [], "customSpecies": {}, "selected": None,
             "labels": {"species": {}, "fur": {}, "reserve": {}},
             "seen": [], "events": [], "speciesOverrides": {}, "knownGOs": [],
-            "settings": {"saveDir": "", "autoStart": False, "notifySpawn": True, "notifyKill": True, "sound": True}}
+            "settings": {"saveDir": "", "autoStart": False, "notifySpawn": True, "notifyKill": True, "sound": True,
+                         "overlay": False, "overlayPos": "tr", "overlayScale": 1.0, "overlayOpacity": 0.9,
+                         "overlayMargin": 24, "overlayOnlyGame": True}}
 
 
 class Store:
@@ -547,6 +549,38 @@ def watcher():
 
 
 # ---------------------------------------------------------------- Aktionen
+# ---------------------------------------------------------------- Overlay
+APP_START_MS = int(time.time() * 1000)   # Beginn der Session
+overlay_preview_until = [0.0]
+
+
+def overlay_data():
+    """Zahlen für das Overlay: ausgewählter Grind (sonst alle aktiven Grinds), dazu die Session seit App-Start."""
+    with store.lock:
+        db = store.db
+        g = find_grind(db.get("selected")) if db.get("selected") else None
+        if g and g.get("end"):
+            g = None
+        active = [x for x in db["grinds"] if not x.get("end")]
+        if g is None and len(active) == 1:
+            g = active[0]
+        kills = g["kills"] if g else [k for x in active for k in x["kills"]]
+        sess = [k for k in kills if k.get("t", 0) >= APP_START_MS]
+        if g:
+            title = "👑 " + species_name(g["species"]) + (f" · {g['reserve']}" if g.get("reserve") else "")
+            last_go = max((i for i, k in enumerate(kills) if k.get("go")), default=-1)
+            sub = f"{len(kills) - last_go - 1:,} Kills seit dem letzten Great One".replace(",", ".") if last_go >= 0                 else "Noch kein Great One in diesem Grind"
+        else:
+            title = "👑 Alle aktiven Grinds" if active else "👑 Kein aktiver Grind"
+            sub = f"{len(active)} aktive Grinds"
+        session_min = (int(time.time() * 1000) - APP_START_MS) // 60000
+        sub += f"  ·  Session {session_min // 60} h {session_min % 60:02d} min"
+        return {"title": title, "sub": sub, "total": len(kills), "session": len(sess),
+                "dia": sum(1 for k in kills if k.get("d")), "rare": sum(1 for k in kills if k.get("r")),
+                "diaS": sum(1 for k in sess if k.get("d")), "rareS": sum(1 for k in sess if k.get("r")),
+                "settings": dict(db["settings"]), "preview": time.time() < overlay_preview_until[0]}
+
+
 def find_grind(gid):
     return next((g for g in store.db["grinds"] if g["id"] == gid), None)
 
@@ -656,7 +690,10 @@ def do_action(p):
     elif a == "settings":
         db["settings"].update({k: v for k, v in p.get("settings", {}).items()
                                if k in ("saveDir", "autoStart", "notifySpawn", "notifyKill", "sound",
-                                        "mapColors", "mapOpacity")})
+                                        "mapColors", "mapOpacity", "overlay", "overlayPos", "overlayScale",
+                                        "overlayOpacity", "overlayMargin", "overlayOnlyGame")})
+        if any(k.startswith("overlay") for k in p.get("settings", {})):
+            overlay_preview_until[0] = time.time() + 6   # Overlay kurz zeigen, damit man die Position sieht
     elif a == "import":
         data = p["data"]
         if not isinstance(data.get("grinds"), list):
@@ -819,6 +856,9 @@ def main():
         open_app_window(url)
         return
     threading.Thread(target=watcher, daemon=True).start()
+    if "--no-overlay" not in sys.argv:
+        import overlay
+        overlay.start(overlay_data)
     print("=" * 56)
     print("  Great One Tracker läuft:", url)
     print("  Daten:", DATA_FILE)
