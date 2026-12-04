@@ -1,47 +1,82 @@
 # 👑 Great One Tracker – theHunter: Call of the Wild
 
-Kill-Tracker für Great-One-Grinds. Er liest den Spielstand mit und zählt jeden **aufgebrochenen** Abschuss automatisch, mit Punkten, Medaille und Diamant/Great-One-Erkennung.
+Kill-Tracker für Great-One-Grinds. Er liest den Spielstand mit und zählt jeden **aufgebrochenen** Abschuss automatisch, mit Punkten, Medaille, Fell sowie Diamant- und Great-One-Erkennung.
 
 ## Start
 
-**Als exe (empfohlen):** `Great One Tracker.exe` doppelklicken. Die App öffnet sich als eigenes Fenster (Edge, Chrome oder Brave im App-Modus). Es gibt kein Konsolenfenster. Wird das Tracker-Fenster geschlossen, beendet sich der Tracker nach ein paar Minuten von selbst. Ein zweiter Doppelklick, während er noch läuft, öffnet nur das Fenster wieder. Die Daten liegen im Ordner `daten` neben der exe, das Log in `daten/tracker.log`.
+`Great One Tracker.exe` doppelklicken. Die App öffnet sich als eigenes Fenster (Edge, Chrome oder Brave im App-Modus), ohne Konsolenfenster.
 
-Die exe selbst bauen (Python 3 nötig, PyInstaller wird automatisch in `.build-venv` installiert):
+- Ein zweiter Doppelklick, während der Tracker läuft, öffnet nur das Fenster wieder.
+- Wird das Fenster geschlossen, beendet sich der Tracker nach ein paar Minuten von selbst. Minimieren ist in Ordnung.
+- Daten liegen im Ordner `daten` neben der exe, das Log in `daten/tracker.log`.
 
-    python tools/build_exe.py
+**Ohne exe:** Mit Python 3 geht auch `python app/tracker.py`. Zusatzpakete braucht es nicht.
 
-**Mit Python:** `Tracker starten.bat` doppelklicken. Das Konsolenfenster muss dann offen bleiben, solange getrackt wird.
+**exe selbst bauen:** `python tools/build_exe.py`. Das Skript installiert PyInstaller in eine eigene Umgebung (`.build-venv`) und legt die exe in den Projektordner.
 
 ## Funktionen
 
-- **Automatische Erkennung:** Das Spiel schreibt aufgebrochene Abschüsse in `hunting_log_adf` (Ordner `Dokumente\Avalanche Studios\COTW\Saves\<SteamID>`). Der Tracker liest die Datei alle 2 Sekunden. Er verändert nichts am Spielstand.
-- **Diamant und Great One:** Erkennung über die Punktzahl (Diamant-Grenzen pro Art). Ein Great One startet den Zähler neu.
-- **Manuelle Buttons und Tasten** für Kills, die nicht aufgebrochen werden: `M`/`1` Bulle, `F`/`2` Weibchen, `D`/`3` Diamant, `R`/`4` Rare, `G` Great One, `Z` Rückgängig.
-- **Grinds** pro Art und Reservat, mehrere gleichzeitig. Dazu Statistik (Ø Kills pro Great One, bester Grind), Verlauf und JSON-Backup.
-- **Fellerkennung:** 214 Fellvarianten aus den Spieldaten, darunter 75 Great-One-Fabelfelle. Ein Great One wird auch am Fabelfell erkannt. Rare-Felle werden automatisch markiert.
-- **Great-One-Spawn-Benachrichtigung:** Der Tracker liest die Tierpopulationen (`animal_population_N`). Taucht dort ein Great One auf, gibt es eine Windows-Benachrichtigung mit Ton.
-- **Karte & Reservate:** Übersicht der Great-One-Arten pro Reservat (Anzahl, lebende Diamanten, Top-Punkte, Great Ones). Dazu die echte Reservatskarte mit:
+### Grinds und Kills
+- **Automatische Erkennung:** Das Spiel schreibt aufgebrochene Abschüsse in `hunting_log_adf` (`Dokumente\Avalanche Studios\COTW\Saves\<SteamID>`). Der Tracker liest die Datei alle 2 Sekunden und verändert nichts am Spielstand.
+- **Diamant und Great One:** Die Erkennung läuft über die Punktzahl (Diamant-Grenzen pro Art, in den Einstellungen anpassbar) und über das Fell. Ein Great One startet den Zähler neu.
+- **Fellerkennung:** 214 Fellvarianten aus den Spieldaten, darunter 75 Great-One-Fabelfelle. Rare-Felle werden automatisch markiert.
+- **Manuelle Buttons und Tasten** für Kills, die nicht aufgebrochen werden:
+
+  | Taste | Kill |
+  |---|---|
+  | `M`/`1` | Bulle |
+  | `F`/`2` | Weibchen |
+  | `D`/`3` | Diamant |
+  | `R`/`4` | Rare |
+  | `G` | Great One |
+  | `Z` | Rückgängig |
+- **Grinds pro Art und Reservat:** Mehrere Grinds können gleichzeitig laufen. Beim Anlegen stehen nur Reservate zur Auswahl, in denen die Art vorkommt. Beim Beenden gibt es eine Zusammenfassung, beendete Grinds lassen sich wieder aufnehmen.
+- **Statistik, Verlauf und JSON-Backup:** Der Import nimmt auch Backups der früheren Browser-Version an.
+- **Unbekannte Arten** (z. B. aus neuen DLCs) kann man einmal benennen.
+
+### Anzeige
+- **Kill-Zähler in der Kopfleiste:** Die Leiste bleibt beim Scrollen sichtbar.
+- **Kompaktansicht für den zweiten Monitor:** Sie erscheint automatisch, wenn das Fenster schmaler als 620 px ist. Sie zeigt einen großen Zähler, die Kill-Buttons, den letzten Kill und die Trinkzeit.
+- **Overlay im Spiel:** ein kleines Fenster über dem Spiel.
+  - **Inhalt:** Kills gesamt, Kills dieser Session (seit dem Start des Trackers), Diamanten und Rares des ausgewählten Grinds.
+  - **Einstellungen:** Position (8 Bildschirmpositionen), Größe, Deckkraft und Randabstand.
+  - **Bedienung:** Mausklicks gehen hindurch. Auf Wunsch erscheint es nur, wenn das Spiel im Vordergrund ist.
+  - **Wichtig:** Im Spiel muss der Anzeigemodus *Randloses Fenster* eingestellt sein. Über exklusivem Vollbild kann Windows kein Fenster anzeigen.
+
+### Karte und Benachrichtigungen
+- **Benachrichtigung bei Great-One-Spawn:** Der Tracker liest die Tierpopulationen (`animal_population_N`). Taucht dort ein Great One auf, gibt es eine Windows-Benachrichtigung mit Ton.
+- **Karte & Reservate:** Die Ansicht beginnt mit einer Übersicht der Great-One-Arten pro Reservat (Anzahl, lebende Diamanten, Top-Punkte, Great Ones). Darunter liegt die echte Reservatskarte mit:
   - **Lebensraum pro Art** und den Bereichen zum Fressen, Trinken und Ruhen (aus den Spawn-Maps des Spiels, für alle 19 Reservate),
   - deinen **entdeckten Bedürfniszonen** mit Uhrzeiten und Uhrzeit-Filter,
   - Hervorhebung der Zonen einer Great-One-Herde,
-  - **Trinkzeiten** (dazu Fress- und Ruhezeiten) aller Arten des Reservats. Die Zeiten sind pro Art im ganzen Spiel gleich, deshalb übernimmt der Tracker sie aus den entdeckten Zonen aller Reservate. Die Trinkzeit steht auch im Grind und in der Kompaktansicht.
-  Kartenbild und Lebensräume liest der Tracker beim ersten Aufruf aus der lokalen Spielinstallation (`archives_win64`) und speichert sie unter `daten/maps`. Spieldateien werden nicht verändert und nicht ins Repository übernommen.
-- **Unbekannte Arten** (z. B. aus neuen DLCs) kann man einmal benennen.
+  - eigenen Farben und eigener Deckkraft.
+- **Button „Karte & Zonen“:** Er öffnet die Karte direkt mit Reservat und Art des Grinds.
+- **Trinkzeiten:** Die Zeiten zum Trinken, Fressen und Ruhen gelten pro Art im ganzen Spiel. Der Tracker übernimmt sie aus den entdeckten Zonen aller Reservate. Sie stehen im Grind, in der Kompaktansicht und auf der Karte.
+
+Kartenbild und Lebensräume liest der Tracker beim ersten Aufruf aus der lokalen Spielinstallation (`archives_win64`) und speichert sie unter `daten/maps`. Spieldateien werden nicht verändert und nicht ins Repository übernommen.
 
 ## Grenzen
 
 - Nicht aufgebrochene Kills stehen nicht im Spielstand und müssen per Button gezählt werden.
 - Das Geschlecht wird im Jagdlog nicht gespeichert.
 - Die Population schreibt das Spiel nicht live, sondern z. B. beim Verlassen des Reservats, beim Schnellreisen oder beim Beenden. Ein Spawn wird erst dann gemeldet.
-- Genaue Zonen mit Uhrzeiten gibt es nur für Zonen, die du im Spiel schon entdeckt hast. Für den Rest zeigt die Karte die Bereiche, in denen Zonen möglich sind.
+- Genaue Zonen mit Uhrzeiten gibt es nur für Zonen, die du im Spiel schon entdeckt hast. Für den Rest zeigt die Karte die Bereiche, in denen Zonen möglich sind. Trinkzeiten einer Art sind bekannt, sobald irgendwo eine Trinkzone dieser Art entdeckt wurde.
+- Für einige neuere Great-One-Arten (z. B. Taruca, Tahr) ist das Diamant-Maximum unbekannt. Ihre Great Ones werden am Fabelfell erkannt. Das Maximum lässt sich in den Einstellungen eintragen.
 
-## Technik
+## Aufbau
 
-- `app/tracker.py`: lokaler HTTP-Server (nur `127.0.0.1`) und Spielstand-Watcher. Enthält einen Parser für das Avalanche-Data-Format (ADF, zlib-komprimiert) und Jenkins-lookup3-Hashing für Art-Namen (`animal_<art>_name`).
-- `app/ui.html`: Oberfläche.
-- `app/species.json`: Arten mit Diamant-Punktgrenzen. Die Werte stammen aus dem Community-Tool [apc](https://github.com/cpypasta/apc).
-- `index.html`: ältere, rein manuelle Browser-Version ohne Python.
+| Datei | Inhalt |
+|---|---|
+| `app/tracker.py` | Lokaler HTTP-Server (nur `127.0.0.1:8765`) und Spielstand-Watcher. Parser für das Avalanche-Data-Format (ADF) und Jenkins-lookup3-Hashing für Art-, Fell- und Dateinamen. |
+| `app/mapimg.py` | Liest Reservatskarten (BC3-Texturen) und Spawn-Maps aus den Spielarchiven. |
+| `app/overlay.py` | Overlay-Fenster über dem Spiel (tkinter). |
+| `app/ui.html` | Oberfläche. |
+| `app/species.json` | Arten mit Diamant-Grenzen. Die Werte stammen aus dem Community-Tool [apc](https://github.com/cpypasta/apc). |
+| `app/furs.json` | Fellvarianten. |
+| `app/reserves.json` | Reservate. |
+| `app/spawnmaps.json` | Spawn-Map-Dateien je Reservat und Art. |
+| `tools/build_exe.py` | Baut die exe. |
 
-Die Daten liegen lokal in `daten/tracker_data.json`. Der Ordner wird nicht ins Repository übernommen.
+Persönliche Daten (`daten/`), die exe und Build-Dateien werden nicht ins Repository übernommen.
 
 Fan-Projekt, nicht mit Expansive Worlds oder Avalanche Studios verbunden.

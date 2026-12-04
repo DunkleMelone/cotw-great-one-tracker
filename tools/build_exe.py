@@ -83,7 +83,7 @@ def main():
     cmd = [str(py), "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--windowed",
            "--name", NAME, "--icon", str(ico),
            "--distpath", str(ROOT), "--workpath", str(BUILD / "work"), "--specpath", str(BUILD),
-           "--paths", str(APP), "--hidden-import", "mapimg"]
+           "--paths", str(APP), "--hidden-import", "mapimg", "--hidden-import", "overlay"]
     for d in data:
         cmd += ["--add-data", d]
     cmd.append(str(APP / "tracker.py"))
