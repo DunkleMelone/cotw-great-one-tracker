@@ -32,7 +32,7 @@ Kill-Tracker für Great-One-Grinds. Er liest den Spielstand mit und zählt jeden
   | `R`/`4` | Rare |
   | `G` | Great One |
   | `Z` | Rückgängig |
-- **Grinds pro Art und Reservat:** Mehrere Grinds können gleichzeitig laufen. Beim Anlegen stehen nur Reservate zur Auswahl, in denen die Art vorkommt. Beim Beenden gibt es eine Zusammenfassung, beendete Grinds lassen sich wieder aufnehmen.
+- **Grinds pro Art und Reservat:** Mehrere Grinds können gleichzeitig laufen. Beim Anlegen stehen alle Reservate zur Auswahl, in denen die Art vorkommt. Reservate, in denen du laut Spielstand schon warst, stehen oben unter „Schon gespielt“, die übrigen darunter unter „Weitere“. Beim Beenden gibt es eine Zusammenfassung, beendete Grinds lassen sich wieder aufnehmen.
 - **Statistik, Verlauf und JSON-Backup:** Der Import nimmt auch Backups der früheren Browser-Version an.
 - **Unbekannte Arten** (z. B. aus neuen DLCs) kann man einmal benennen.
 - **Neue Reservate und DLCs:** Lebensraum-Karten neuer Reservate sucht der Tracker beim Start selbst in den Spieldateien. Unterstützt ist auch **Goodnight Ranch (Texas)** mit dem Great One **Säbelantilope** und den neuen Arten Davidshirsch und Ankole-Watussi.

@@ -24,7 +24,7 @@ if sys.stdout is None or sys.stderr is None:   # exe ohne Konsole: Ausgaben in e
     sys.stdout = sys.stderr = open(DATA_DIR / "tracker.log", "a", encoding="utf-8", buffering=1)
 IDLE_EXIT_SECONDS = int(os.environ.get("COTW_TRACKER_IDLE", 240))  # exe: beenden, wenn so lange kein Fenster mehr nachgefragt hat
 last_client = [0.0]
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 GITHUB_REPO = "DunkleMelone/cotw-great-one-tracker"
 UPDATE_API = os.environ.get("COTW_TRACKER_UPDATE_API") or f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 DATA_FILE = DATA_DIR / "tracker_data.json"
@@ -190,6 +190,22 @@ def guess_reserve(save_dir: Path):
                 if t > best_t:
                     best, best_t = idx, t
     return best
+
+
+def played_reserves():
+    """Reservate, in denen schon gespielt wurde: Das Spiel legt animal_population_N bzw.
+    found_icons_N erst beim ersten Besuch an (die Fog-of-War-Dateien gibt es für alle)."""
+    out = set(pop_cache) | {k for k, v in zone_cache.items() if v}
+    save_dir = status.get("saveDir")
+    if save_dir:
+        try:
+            for f in Path(save_dir).iterdir():
+                for prefix in ("found_icons_", "animal_population_"):
+                    if f.name.startswith(prefix) and f.name[len(prefix):].isdigit():
+                        out.add(int(f.name[len(prefix):]))
+        except OSError:
+            pass
+    return sorted(out)
 
 
 # ---------------------------------------------------------------- Datenhaltung
@@ -829,6 +845,7 @@ class Handler(BaseHTTPRequestHandler):
                                    "mapReserves": {k: RESERVES.get(int(k), f"Reservat {k}") for k in SPAWN_MAPS},
                                    "reserveNames": {str(k): v for k, v in RESERVES.items()},
                                    "speciesReserves": species_reserves(),
+                                   "playedReserves": played_reserves(),
                                    "needTimes": need_times(),
                                    "zoneReserves": {str(k): {"name": RESERVES.get(k, f"Reservat {k}"), "count": len(v)}
                                                     for k, v in zone_cache.items() if v}},

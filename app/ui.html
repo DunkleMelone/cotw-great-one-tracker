@@ -666,9 +666,20 @@
   }
 
   // Reservate, in denen eine Art vorkommt
+  // (immer alle; bereits gespielte zuerst)
   function reservesFor(species) {
     const ids = (S.speciesReserves || {})[species] || [];
-    return ids.map(i => ({ idx: i, name: (S.reserveNames || {})[i] || 'Reservat ' + i }));
+    const played = new Set(S.playedReserves || []);
+    const list = ids.map(i => ({ idx: i, name: (S.reserveNames || {})[i] || 'Reservat ' + i, played: played.has(i) }));
+    return list.filter(r => r.played).concat(list.filter(r => !r.played));
+  }
+
+  function reserveOptions(list, pre, curIdx) {
+    const opt = r => `<option value="${r.idx}" ${r.idx === pre ? 'selected' : ''}>${esc(r.name)}${r.idx === curIdx ? ' (zuletzt gespielt)' : ''}</option>`;
+    const played = list.filter(r => r.played), other = list.filter(r => !r.played);
+    if (!played.length || !other.length) return list.map(opt).join('');
+    return `<optgroup label="Schon gespielt">${played.map(opt).join('')}</optgroup>`
+      + `<optgroup label="Weitere">${other.map(opt).join('')}</optgroup>`;
   }
 
   function grindModal(g) {
@@ -686,7 +697,7 @@
         const list = reservesFor(spSel.value);
         const curIdx = S.status.reserveIdx;
         const pre = keep ?? (list.some(r => r.idx === curIdx) ? curIdx : list[0]?.idx);
-        resSel.innerHTML = list.map(r => `<option value="${r.idx}" ${r.idx === pre ? 'selected' : ''}>${esc(r.name)}${r.idx === curIdx ? ' (zuletzt gespielt)' : ''}</option>`).join('')
+        resSel.innerHTML = reserveOptions(list, pre, curIdx)
           + `<option value="free" ${list.length ? '' : 'selected'}>Anderes Reservat …</option>`;
         updFree();
       };
