@@ -663,5 +663,163 @@
 "dlow": 101.66,
 "dhigh": null,
 "go": true
+},
+"scimitar_horned_oryx": {
+"name": "Säbelantilope",
+"en": "Scimitar Horned Oryx",
+"dlow": 153.49,
+"dhigh": null,
+"go": true,
+"aliases": [
+"scimitar_oryx",
+"scimitarhorned_oryx",
+"oryx",
+"scimitar_horn_oryx"
+],
+"needs": {
+"feed": [
+[
+0,
+6
+],
+[
+18,
+21
+]
+],
+"drink": [
+[
+21,
+24
+]
+],
+"rest": [
+[
+6,
+18
+]
+]
+}
+},
+"pere_davids_deer": {
+"name": "Davidshirsch",
+"en": "Père David's Deer",
+"dlow": 425.21,
+"dhigh": null,
+"go": false,
+"aliases": [
+"pere_david_deer",
+"peredavids_deer",
+"pere_david",
+"pere_davids",
+"milu",
+"davids_deer"
+],
+"needs": {
+"feed": [
+[
+4,
+8
+],
+[
+11,
+14
+],
+[
+18,
+21
+]
+],
+"drink": [
+[
+8,
+11
+]
+],
+"rest": [
+[
+0,
+4
+],
+[
+14,
+18
+],
+[
+21,
+24
+]
+]
+}
+},
+"ankole_watusi": {
+"name": "Ankole-Watussi",
+"en": "Ankole-Watusi",
+"dlow": 467.8,
+"dhigh": null,
+"go": false,
+"aliases": [
+"ankole",
+"watusi",
+"ankole_cattle",
+"ankolewatusi"
+],
+"needs": {
+"feed": [
+[
+3,
+6
+],
+[
+12,
+18
+]
+],
+"drink": [
+[
+6,
+9
+]
+],
+"rest": [
+[
+0,
+3
+],
+[
+9,
+12
+],
+[
+18,
+24
+]
+]
+}
+},
+"desert_bighorn_sheep": {
+"name": "Wüsten-Dickhornschaf",
+"en": "Desert Bighorn Sheep",
+"dlow": null,
+"dhigh": null,
+"go": false,
+"aliases": [
+"desert_bighorn",
+"desertbighorn_sheep"
+]
+},
+"nilgai": {
+"name": "Nilgauantilope",
+"en": "Nilgai",
+"dlow": null,
+"dhigh": null,
+"go": false
+},
+"barasingha": {
+"name": "Barasingha",
+"en": "Barasingha",
+"dlow": null,
+"dhigh": null,
+"go": false
 }
 }

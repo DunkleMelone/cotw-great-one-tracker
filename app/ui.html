@@ -160,6 +160,7 @@
   <div class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">verbinde …</span></div>
   <div id="hdrCounter" class="hdr-counter" title="Zum Grind"></div>
   <button id="btnCompact" class="small" hidden title="Zurück zur Kompaktansicht">📟 Kompakt</button>
+  <button id="btnUpdate" class="small primary" hidden title="Neue Version verfügbar">⬆ Update</button>
   <nav>
     <button data-view="grind" class="active">Grind</button>
     <button data-view="map">Karte &amp; Reservate</button>
@@ -225,7 +226,11 @@
       const r = await fetch('/api/state' + (S ? '?since=' + S.rev : ''), { cache: 'no-store' });
       const j = await r.json();
       $('#offline').style.display = 'none';
-      if (!j.unchanged) { const first = !S; S = j; onData(first); }
+      if (!j.unchanged) {
+        // Nach einem Update läuft eine neue Version: Seite neu laden, damit auch die Oberfläche neu ist
+        if (S && j.version && S.version && j.version !== S.version) { location.reload(); return; }
+        const first = !S; S = j; onData(first);
+      }
     } catch { $('#offline').style.display = 'block'; }
   }
   async function act(action, data = {}) {
@@ -237,6 +242,50 @@
     await poll();
   }
   setInterval(poll, 1500);
+
+  // ---------- Updates ----------
+  let UPD = null;
+  async function checkUpdate(force) {
+    try { UPD = await (await fetch('/api/update' + (force ? '?force=1' : ''), { cache: 'no-store' })).json(); }
+    catch { UPD = null; }
+    renderUpdateBtn();
+    return UPD;
+  }
+  function renderUpdateBtn() {
+    const b = $('#btnUpdate');
+    b.hidden = !(UPD && UPD.available);
+    if (UPD && UPD.available) b.textContent = `⬆ Update ${UPD.latest}`;
+  }
+  $('#btnUpdate').onclick = () => updateModal();
+  function updateModal() {
+    if (!UPD) return;
+    const notes = esc(UPD.notes || '').replace(/^#+\s*(.*)$/gm, '<b>$1</b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    openModal(`<h3>⬆ Update auf ${esc(UPD.latest)}</h3>
+      <p class="muted" style="font-size:13px">Installiert: v${esc(UPD.current)}</p>
+      <div style="max-height:300px;overflow:auto;white-space:pre-wrap;font-size:13px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px">${notes || 'Keine Beschreibung.'}</div>
+      ${UPD.canInstall ? '<p class="muted" style="font-size:13px">Die neue Version wird von GitHub geladen. Der Tracker startet danach kurz neu, deine Daten bleiben erhalten.</p>'
+        : '<p class="muted" style="font-size:13px">Du startest den Tracker mit Python. Aktualisiere den Code mit <b>git pull</b> oder lade die exe von der Release-Seite.</p>'}
+      <div id="updProg" class="muted" style="font-size:13px;margin-top:6px"></div>
+      <div class="btns"><button id="mCancel">Später</button><a href="${esc(UPD.url)}" target="_blank" rel="noopener"><button>Release-Seite</button></a>
+        ${UPD.canInstall ? '<button class="primary" id="mOk">Jetzt aktualisieren</button>' : ''}</div>`, m => {
+      m.querySelector('#mCancel').onclick = closeModal;
+      const ok = m.querySelector('#mOk');
+      if (ok) ok.onclick = async () => {
+        ok.disabled = true; m.querySelector('#mCancel').disabled = true;
+        await fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Tracker': '1' }, body: JSON.stringify({ action: 'install_update' }) });
+        const t = setInterval(async () => {
+          let u; try { u = await (await fetch('/api/update', { cache: 'no-store' })).json(); } catch { u = null; }
+          const el = $('#updProg'); if (!el) return clearInterval(t);
+          if (!u) { el.textContent = '🔄 Tracker startet neu …'; return; }   // alter Prozess beendet, neuer startet
+          if (u.phase === 'downloading') el.textContent = `⬇ Lade Update … ${u.progress} %`;
+          else if (u.phase === 'installing') el.textContent = '🔄 Installiere, Tracker startet neu …';
+          else if (u.phase === 'failed') { clearInterval(t); el.textContent = '⚠ ' + (u.error || 'Update fehlgeschlagen'); ok.disabled = false; m.querySelector('#mCancel').disabled = false; }
+        }, 500);
+      };
+    });
+  }
+  checkUpdate(false);
+  setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
 
   function onData(first) {
     const evs = S.db.events || [];
@@ -1149,6 +1198,15 @@
         }).join('')}</tbody></table>
         <p class="hint" style="text-align:left">Leere Felder = Standardwert (grau). Werte gelten für künftige Abschüsse.</p>
       </div>
+      <div class="card"><h2>⬆ Updates</h2>
+        <p>Installiert: <b>v${esc(S.version || '?')}</b>${UPD && UPD.latest ? ` · Neueste auf GitHub: <b>${esc(UPD.latest)}</b>` : ''}</p>
+        <p class="muted" style="font-size:13px" id="updStatus">${!UPD ? 'Noch nicht geprüft.' : UPD.error ? '⚠ ' + esc(UPD.error) : UPD.available ? '⬆ Eine neue Version ist verfügbar.' : '✅ Du hast die aktuelle Version.'}</p>
+        <div class="toolbar" style="justify-content:flex-start">
+          <button id="uCheck">Jetzt prüfen</button>
+          ${UPD && UPD.available ? '<button class="primary" id="uShow">Update ansehen</button>' : ''}
+        </div>
+        <p class="hint" style="text-align:left">Der Tracker prüft beim Start und alle 6 Stunden, ob es auf GitHub ein neues Release gibt. Dabei wird nur die öffentliche Release-Liste abgefragt.</p>
+      </div>
       <div class="card"><h2>Gefahrenzone</h2><button class="danger" id="btnReset">Alle Daten löschen</button></div>
     </div>`;
     $('#sSave').onclick = () => { act('settings', { settings: { saveDir: $('#sDir').value.trim(), autoStart: $('#sAuto').checked } }); toast('Gespeichert'); };
@@ -1168,6 +1226,8 @@
       document.querySelectorAll('[data-opos]').forEach(x => x.classList.toggle('primary', x === b));
       saveOverlay({ overlayPos: b.dataset.opos });
     });
+    $('#uCheck').onclick = async () => { $('#updStatus').textContent = 'Prüfe …'; await checkUpdate(true); render(true); };
+    if ($('#uShow')) $('#uShow').onclick = updateModal;
     $('#nTest').onclick = () => notify('Great One gespawnt! 👑', 'Test: So sieht die Benachrichtigung aus.');
     document.querySelectorAll('tr[data-th]').forEach(tr => tr.querySelector('button').onclick = () => {
       act('species_thresholds', { key: tr.dataset.th, dlow: tr.querySelector('.tl').value, dhigh: tr.querySelector('.th').value });

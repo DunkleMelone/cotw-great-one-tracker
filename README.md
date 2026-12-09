@@ -10,6 +10,8 @@ Kill-Tracker für Great-One-Grinds. Er liest den Spielstand mit und zählt jeden
 - Wird das Fenster geschlossen, beendet sich der Tracker nach ein paar Minuten von selbst. Minimieren ist in Ordnung.
 - Daten liegen im Ordner `daten` neben der exe, das Log in `daten/tracker.log`.
 
+**Updates:** Der Tracker prüft beim Start und alle 6 Stunden, ob es auf GitHub ein neues Release gibt. Wenn ja, erscheint oben der Button **⬆ Update**. Ein Klick zeigt die Neuerungen. „Jetzt aktualisieren“ lädt die neue exe, prüft ihre Prüfsumme, tauscht sie aus und startet den Tracker neu. Die Daten bleiben erhalten. In den Einstellungen unter „Updates“ steht die installierte Version, dort kann man auch von Hand prüfen.
+
 **Ohne exe:** Mit Python 3 geht auch `python app/tracker.py`. Zusatzpakete braucht es nicht.
 
 **exe selbst bauen:** `python tools/build_exe.py`. Das Skript installiert PyInstaller in eine eigene Umgebung (`.build-venv`) und legt die exe in den Projektordner.
@@ -33,6 +35,7 @@ Kill-Tracker für Great-One-Grinds. Er liest den Spielstand mit und zählt jeden
 - **Grinds pro Art und Reservat:** Mehrere Grinds können gleichzeitig laufen. Beim Anlegen stehen nur Reservate zur Auswahl, in denen die Art vorkommt. Beim Beenden gibt es eine Zusammenfassung, beendete Grinds lassen sich wieder aufnehmen.
 - **Statistik, Verlauf und JSON-Backup:** Der Import nimmt auch Backups der früheren Browser-Version an.
 - **Unbekannte Arten** (z. B. aus neuen DLCs) kann man einmal benennen.
+- **Neue Reservate und DLCs:** Lebensraum-Karten neuer Reservate sucht der Tracker beim Start selbst in den Spieldateien. Unterstützt ist auch **Goodnight Ranch (Texas)** mit dem Great One **Säbelantilope** und den neuen Arten Davidshirsch und Ankole-Watussi.
 
 ### Anzeige
 - **Kill-Zähler in der Kopfleiste:** Die Leiste bleibt beim Scrollen sichtbar.
@@ -61,7 +64,8 @@ Kartenbild und Lebensräume liest der Tracker beim ersten Aufruf aus der lokalen
 - Das Geschlecht wird im Jagdlog nicht gespeichert.
 - Die Population schreibt das Spiel nicht live, sondern z. B. beim Verlassen des Reservats, beim Schnellreisen oder beim Beenden. Ein Spawn wird erst dann gemeldet.
 - Genaue Zonen mit Uhrzeiten gibt es nur für Zonen, die du im Spiel schon entdeckt hast. Für den Rest zeigt die Karte die Bereiche, in denen Zonen möglich sind. Trinkzeiten einer Art sind bekannt, sobald irgendwo eine Trinkzone dieser Art entdeckt wurde.
-- Für einige neuere Great-One-Arten (z. B. Taruca, Tahr) ist das Diamant-Maximum unbekannt. Ihre Great Ones werden am Fabelfell erkannt. Das Maximum lässt sich in den Einstellungen eintragen.
+- Goodnight Ranch (Texas): Diamant-Grenzen und Bedarfszeiten der drei neuen Arten stammen von der Community-Seite [gotemgood.com](https://gotemgood.com/glossary/reserves/goodnight-ranch) und sind im Spiel noch nicht geprüft. Die internen Namen der neuen Arten sind geschätzt. Erkennt der Tracker eine dieser Arten nicht, erscheint sie als unbekannte Art und lässt sich einmal zuordnen.
+- Für einige neuere Great-One-Arten (z. B. Taruca, Tahr, Säbelantilope) ist das Diamant-Maximum unbekannt. Ihre Great Ones werden am Fabelfell erkannt. Das Maximum lässt sich in den Einstellungen eintragen.
 
 ## Aufbau
 

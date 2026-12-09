@@ -24,6 +24,9 @@ if sys.stdout is None or sys.stderr is None:   # exe ohne Konsole: Ausgaben in e
     sys.stdout = sys.stderr = open(DATA_DIR / "tracker.log", "a", encoding="utf-8", buffering=1)
 IDLE_EXIT_SECONDS = int(os.environ.get("COTW_TRACKER_IDLE", 240))  # exe: beenden, wenn so lange kein Fenster mehr nachgefragt hat
 last_client = [0.0]
+VERSION = "1.1.0"
+GITHUB_REPO = "DunkleMelone/cotw-great-one-tracker"
+UPDATE_API = os.environ.get("COTW_TRACKER_UPDATE_API") or f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 DATA_FILE = DATA_DIR / "tracker_data.json"
 UI_FILE = APP_DIR / "ui.html"
 SPECIES = json.loads((APP_DIR / "species.json").read_text(encoding="utf-8"))
@@ -76,9 +79,12 @@ def hashlittle(data: bytes, initval: int = 0) -> int:
 # Hash -> Art-Schlüssel. Die HarvestHistory nutzt "animal_<name ohne _>_name",
 # die Top-Liste den reinen Schlüssel.
 SPECIES_BY_HASH = {}
-for _k in SPECIES:
-    SPECIES_BY_HASH[hashlittle(f"animal_{_k.replace('_', '')}_name".encode())] = _k
-    SPECIES_BY_HASH[hashlittle(_k.encode())] = _k
+# Alle Schreibweisen je Art: Schlüssel plus "aliases" (mögliche interne Namen neuer DLC-Arten)
+SPECIES_NAMES = {_k: [_k] + list(_v.get("aliases") or []) for _k, _v in SPECIES.items()}
+for _k, _names in SPECIES_NAMES.items():
+    for _n in _names:
+        SPECIES_BY_HASH.setdefault(hashlittle(f"animal_{_n.replace('_', '')}_name".encode()), _k)
+        SPECIES_BY_HASH.setdefault(hashlittle(_n.encode()), _k)
 # Spielinterne Langnamen, die von den Kurz-Schlüsseln abweichen
 for _long, _k in {"european_bison": "eu_bison", "european_rabbit": "eu_rabbit", "european_hare": "eu_hare",
                   "pronghorn": "prong_horn"}.items():
@@ -199,7 +205,7 @@ def blank_db():
 class Store:
     def __init__(self):
         self.lock = threading.RLock()
-        self.rev = 0
+        self.rev = int(time.time())   # je Start anders, damit offene Fenster einen Neustart bemerken
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         if DATA_FILE.exists():
             try:
@@ -274,7 +280,7 @@ def species_name(key):
 
 
 # ---------------------------------------------------------------- Watcher
-POP_SPECIES_BY_HASH = {hashlittle(f"{k}_population".encode()): k for k in SPECIES}
+POP_SPECIES_BY_HASH = {hashlittle(f"{n}_population".encode()): k for k, names in SPECIES_NAMES.items() for n in names}
 POP_SPECIES_BY_HASH.update({hashlittle(f"{k}_population".encode()): k
                             for r in RESERVE_DATA.values() for k in r["species"]})
 pop_cache = {}      # Reservat-Index -> Zusammenfassung
@@ -284,7 +290,9 @@ zone_cache = {}     # Reservat-Index -> Liste entdeckter Bedürfniszonen
 def read_population(path: Path, idx: int):
     """Fasst animal_population_N zusammen: pro Art Anzahl, Diamanten, Great Ones (+ Zonen ihrer Herde)."""
     data = read_adf(path)
-    order = RESERVE_DATA.get(idx, {}).get("species", [])
+    rd = RESERVE_DATA.get(idx, {})
+    # Reihenfolge nur nutzen, wenn sie aus den Spieldaten stammt (neue Reservate: Reihenfolge unbekannt)
+    order = rd.get("species", []) if rd.get("ordered", True) else []
     result, n = [], 0
     for p in data.get("Populations") or []:
         animals = [(g, a) for g in p.get("Groups") or [] for a in g.get("Animals") or []]
@@ -308,8 +316,23 @@ def read_population(path: Path, idx: int):
             "diamonds": sum(1 for s in scores if dlow is not None and s >= dlow) if dlow is not None else None,
             "top": [round(s, 2) for s in scores[:3]], "gos": gos, "go": bool(info.get("go")),
         })
+    adopt_reserve(idx, {r["key"] for r in result})
     return {"idx": idx, "name": RESERVES.get(idx, f"Reservat {idx}"), "mtime": int(path.stat().st_mtime * 1000),
             "species": result}
+
+
+def adopt_reserve(idx, keys):
+    """Neues Reservat unter unerwartetem Index: an seinen typischen Arten erkennen und benennen."""
+    if idx in RESERVES or not keys:
+        return
+    for r_idx, r in list(RESERVE_DATA.items()):
+        if set(r.get("signature") or []) & set(keys):
+            RESERVE_DATA[idx] = r
+            RESERVES[idx] = r["name"]
+            if r_idx not in pop_cache and r_idx not in zone_cache:   # vermuteter Index war falsch
+                RESERVES.pop(r_idx, None)
+                RESERVE_DATA.pop(r_idx, None)
+            return
 
 
 def read_need_zones(path: Path):
@@ -324,6 +347,7 @@ def read_need_zones(path: Path):
                        "from": z["NeedZoneStartTimeHours"], "to": z["NeedZoneEndTimeHours"],
                        "species": species_key_for_hash(z["AnimalTypeLocalizationName"])})
         out[int(r["ReserveId"])] = zs
+        adopt_reserve(int(r["ReserveId"]), {z["species"] for z in zs})
     return out
 
 
@@ -352,7 +376,12 @@ def need_times():
         for z in zones:
             if z["species"] and z["type"] != "other":
                 acc.setdefault(z["species"], {}).setdefault(z["type"], set()).add((z["from"], z["to"]))
-    return {sp: {t: _merge_windows(w) for t, w in types.items()} for sp, types in acc.items()}
+    out = {sp: {t: _merge_windows(w) for t, w in types.items()} for sp, types in acc.items()}
+    # Für Arten ohne entdeckte Zonen: bekannte Zeiten aus species.json (Community-Angaben)
+    for sp, info in SPECIES.items():
+        for t, wins in (info.get("needs") or {}).items():
+            out.setdefault(sp, {}).setdefault(t, [list(w) for w in wins])
+    return out
 
 
 def check_great_one_spawns(summary):
@@ -409,6 +438,38 @@ def watch_world_files(save_dir: Path, sigs: dict):
 
 SPAWN_MAPS = json.loads((APP_DIR / "spawnmaps.json").read_text(encoding="utf-8"))
 _habitat_cache = {}
+SPAWN_MAP_PATH = "settings/hp_settings/hp_ai_textures/spawn_maps/reserve_{idx}_{animal}.bmp_datac"
+
+
+def probe_spawn_maps(max_idx=40):
+    """Sucht in den Spielarchiven nach Lebensraum-Karten, die spawnmaps.json noch nicht kennt
+    (z. B. nach einem DLC). Prüft nur Hashes möglicher Dateipfade, liest keine Dateien."""
+    try:
+        arch = mapimg.find_game_archives()
+        if not arch:
+            return 0
+        index = mapimg._archive_index(arch)
+    except Exception as ex:
+        print("Spawn-Map-Suche fehlgeschlagen:", ex)
+        return 0
+    found = 0
+    for idx in range(max_idx):
+        known = SPAWN_MAPS.get(str(idx), {})
+        for key, names in SPECIES_NAMES.items():
+            if key in known:
+                continue
+            for n in names:
+                path = SPAWN_MAP_PATH.format(idx=idx, animal=n)
+                if hashlittle(path.encode()) in index:
+                    SPAWN_MAPS.setdefault(str(idx), {})[key] = path
+                    found += 1
+                    break
+    if found:
+        print(f"{found} neue Lebensraum-Karten in den Spieldaten gefunden.")
+        with store.lock:
+            store.rev += 1   # Oberfläche neu laden lassen
+    return found
+
 
 def species_reserves():
     """Art -> Reservate, in denen sie vorkommt.
@@ -704,6 +765,10 @@ def do_action(p):
         fresh.update(data)
         fresh["seen"] = db["seen"]; fresh["initialized"] = True
         store.db = fresh
+    elif a == "install_update":
+        if update_state["phase"] not in ("downloading", "installing"):
+            threading.Thread(target=install_update, daemon=True).start()
+        return
     elif a == "reset":
         seen = db["seen"]
         store.db = blank_db(); store.db["seen"] = seen; store.db["initialized"] = True
@@ -758,7 +823,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, json.dumps({"rev": store.rev, "unchanged": True}))
                 st = dict(status)
                 st["reserve"] = RESERVES.get(st["reserveIdx"]) if st["reserveIdx"] is not None else None
-                body = json.dumps({"rev": store.rev, "db": store.db, "status": st, "species": SPECIES,
+                body = json.dumps({"rev": store.rev, "version": VERSION, "db": store.db, "status": st, "species": SPECIES,
                                    "furs": {str(h): v["name"] for h, v in FUR_BY_HASH.items()},
                                    "populations": sorted(pop_cache.values(), key=lambda s: s["name"]),
                                    "mapReserves": {k: RESERVES.get(int(k), f"Reservat {k}") for k in SPAWN_MAPS},
@@ -797,6 +862,9 @@ class Handler(BaseHTTPRequestHandler):
             out = {k: v for k, v in hb.items() if k != "layers"}
             out["layers"] = {k: base64.b64encode(struct.pack(f"<{len(v)}I", *v)).decode() for k, v in hb["layers"].items()}
             return self._send(200, json.dumps(out))
+        if self.path.startswith("/api/update"):
+            check_update(force="force=1" in self.path)
+            return self._send(200, json.dumps(update_info(), ensure_ascii=False))
         if self.path == "/api/status":
             return self._send(200, json.dumps(status))
         self._send(404, '{"error":"not found"}')
@@ -814,6 +882,107 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, json.dumps({"ok": True, "rev": rev}))
         except Exception as ex:
             self._send(400, json.dumps({"ok": False, "error": str(ex)}))
+
+
+# ---------------------------------------------------------------- Updates (GitHub-Releases)
+def _ver(tag):
+    """'v1.2.3' -> (1, 2, 3)"""
+    parts = []
+    for x in str(tag).lstrip("vV").split("."):
+        num = "".join(ch for ch in x if ch.isdigit())
+        parts.append(int(num) if num else 0)
+    return tuple(parts + [0] * (3 - len(parts)))
+
+
+update_state = {"checked": 0, "latest": None, "notes": "", "url": "", "asset": None, "error": None,
+                "phase": "idle", "progress": 0}   # phase: idle | downloading | installing | failed
+
+
+def check_update(force=False):
+    """Fragt das neueste Release auf GitHub ab (höchstens einmal pro Stunde, außer force)."""
+    import urllib.request
+    if not force and time.time() - update_state["checked"] < 3600:
+        return update_state
+    try:
+        req = urllib.request.Request(UPDATE_API, headers={"User-Agent": "great-one-tracker-updater",
+                                                          "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            rel = json.loads(r.read())
+        exe = next((a for a in rel.get("assets") or [] if a.get("name", "").lower().endswith(".exe")), None)
+        update_state.update(checked=time.time(), latest=rel.get("tag_name"), notes=rel.get("body") or "",
+                            url=rel.get("html_url") or "", error=None,
+                            asset={"url": exe["browser_download_url"], "size": exe.get("size"),
+                                   "digest": exe.get("digest")} if exe else None)
+    except Exception as ex:
+        update_state.update(checked=time.time(), error=f"Update-Prüfung fehlgeschlagen: {ex}")
+    return update_state
+
+
+def update_info():
+    st = update_state
+    return {"current": VERSION, "latest": st["latest"], "notes": st["notes"], "url": st["url"],
+            "available": bool(st["latest"]) and _ver(st["latest"]) > _ver(VERSION),
+            "canInstall": FROZEN and bool(st["asset"]), "error": st["error"],
+            "phase": st["phase"], "progress": st["progress"]}
+
+
+def install_update():
+    """Lädt die neue exe, prüft sie und ersetzt die laufende exe über ein kleines Hilfsskript.
+    Danach startet der Tracker neu; das offene Fenster verbindet sich von selbst wieder."""
+    import hashlib, tempfile, urllib.request
+    st = update_state
+    try:
+        if not FROZEN:
+            raise RuntimeError("Automatische Updates gehen nur mit der exe. Bitte den Code mit git pull aktualisieren.")
+        asset = st["asset"]
+        if not asset:
+            raise RuntimeError("Im Release ist keine exe enthalten.")
+        st.update(phase="downloading", progress=0, error=None)
+        target = Path(sys.executable).resolve()
+        new = target.with_name(target.stem + ".update.exe")
+        sha = hashlib.sha256()
+        req = urllib.request.Request(asset["url"], headers={"User-Agent": "great-one-tracker-updater"})
+        with urllib.request.urlopen(req, timeout=30) as r, open(new, "wb") as out:
+            total = asset.get("size") or int(r.headers.get("Content-Length") or 0)
+            done = 0
+            while True:
+                chunk = r.read(256 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk); sha.update(chunk); done += len(chunk)
+                st["progress"] = int(done * 100 / total) if total else 0
+        if total and done != total:
+            raise RuntimeError(f"Download unvollständig ({done} von {total} Bytes).")
+        if new.read_bytes()[:2] != b"MZ":
+            raise RuntimeError("Die heruntergeladene Datei ist keine Windows-Programmdatei.")
+        digest = asset.get("digest") or ""
+        if digest.startswith("sha256:") and digest[7:].lower() != sha.hexdigest():
+            raise RuntimeError("Prüfsumme stimmt nicht, Update abgebrochen.")
+        st["phase"] = "installing"
+        # Hilfsskript: wartet, bis dieser Prozess beendet ist, tauscht die exe und startet sie neu
+        bat = Path(tempfile.gettempdir()) / f"great_one_tracker_update_{os.getpid()}.cmd"
+        bat.write_text(f"""@echo off
+set n=0
+:wait
+tasklist /FI "PID eq {os.getpid()}" 2>nul | find "{os.getpid()}" >nul && (ping -n 2 127.0.0.1 >nul & goto wait)
+:move
+move /Y "{new}" "{target}" >nul 2>nul && goto start
+set /a n+=1
+if %n% lss 30 (ping -n 2 127.0.0.1 >nul & goto move)
+:start
+start "" "{target}" --no-window
+del "%~f0"
+""", encoding="oem" if sys.platform == "win32" else "utf-8")
+        flags = 0x08000000 | 0x00000200   # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
+        # Neue exe als eigenständigen Prozess starten, nicht als Teil der alten (PyInstaller-Umgebung zurücksetzen)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("_PYI") and k != "_MEIPASS2"}
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+        subprocess.Popen(["cmd", "/c", str(bat)], creationflags=flags, close_fds=True, env=env)
+        print(time.strftime("%Y-%m-%d %H:%M:%S"), f"Update auf {st['latest']} wird installiert, Neustart …")
+        threading.Timer(1.0, lambda: os._exit(0)).start()
+    except Exception as ex:
+        st.update(phase="failed", error=str(ex))
+        print("Update fehlgeschlagen:", ex)
 
 
 def open_app_window(url):
@@ -856,6 +1025,7 @@ def main():
         open_app_window(url)
         return
     threading.Thread(target=watcher, daemon=True).start()
+    threading.Thread(target=probe_spawn_maps, daemon=True).start()
     if "--no-overlay" not in sys.argv:
         import overlay
         overlay.start(overlay_data)

@@ -237,5 +237,32 @@
  "21": {
   "name": "Peru",
   "species": []
+ },
+ "22": {
+  "name": "Goodnight Ranch (Texas)",
+  "ordered": false,
+  "signature": [
+   "scimitar_horned_oryx",
+   "pere_davids_deer",
+   "ankole_watusi"
+  ],
+  "species": [
+   "pere_davids_deer",
+   "scimitar_horned_oryx",
+   "ankole_watusi",
+   "sambar",
+   "blackbuck",
+   "nilgai",
+   "rio_grande_turkey",
+   "desert_bighorn_sheep",
+   "plains_bison",
+   "prong_horn",
+   "rockymountain_elk",
+   "whitetail_deer",
+   "wild_hog",
+   "axis_deer",
+   "fallow_deer",
+   "barasingha"
+  ]
  }
 }
