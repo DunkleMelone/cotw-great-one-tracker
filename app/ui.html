@@ -58,6 +58,8 @@
   .kbtn.g { border-color: var(--go); background: #3a3214; }
   .toolbar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 16px; }
+  .stats.grid8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 760px) { .stats.grid8 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   .stat .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .stat .k { font-size: 12px; color: var(--muted); }
@@ -122,13 +124,13 @@
 
   /* Kompaktmodus */
   body.compact header, body.compact main, body.compact #offline { display: none !important; }
-  #compact { padding: 12px; max-width: 520px; margin: 0 auto; }
+  #compact { padding: 12px; max-width: 520px; margin: 0 auto; box-sizing: border-box; overflow-x: hidden; }
   .c-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
   .c-top select { flex: 1; min-width: 0; font-size: 13px; padding: 4px 6px; }
   .c-title { text-align: center; margin-top: 4px; }
   .c-title b { font-size: 18px; }
   .c-title div { color: var(--muted); font-size: 12px; }
-  .c-count { text-align: center; font-size: min(30vw, 150px); font-weight: 800; line-height: 1; color: var(--accent2); font-variant-numeric: tabular-nums; margin: 6px 0 0; }
+  .c-count { text-align: center; font-size: min(24vw, 150px); font-weight: 800; white-space: nowrap; line-height: 1; color: var(--accent2); font-variant-numeric: tabular-nums; margin: 6px 0 0; }
   .c-title .c-drink { color: var(--text); font-size: 14px; margin-top: 4px; }
   .needtimes { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
   .need { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font-size: 13px; }
@@ -140,16 +142,16 @@
   .opos button { padding: 6px 0; font-size: 16px; }
   .opos-screen { display: flex; align-items: center; justify-content: center; font-size: 20px; opacity: .5; }
   .c-lbl { text-align: center; color: var(--muted); font-size: 12px; margin-bottom: 10px; }
-  .c-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .c-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .c-btns .kbtn { padding: 14px 4px; font-size: 15px; }
   .c-btns .kbtn small { font-size: 10px; }
   .c-last { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 13px; }
   .c-last .muted { font-size: 12px; }
-  .c-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
-  .c-stats div { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px; text-align: center; }
+  .c-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .c-stats div { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 2px; text-align: center; min-width: 0; overflow: hidden; }
   .c-stats b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
   .c-stats span { font-size: 11px; color: var(--muted); }
-  @media (max-height: 520px) { .c-count { font-size: min(22vw, 90px); } .c-btns .kbtn { padding: 9px 4px; } .c-btns .kbtn small { display: none; } }
+  @media (max-height: 520px) { .c-count { font-size: min(20vw, 90px); } .c-btns .kbtn { padding: 9px 4px; } .c-btns .kbtn small { display: none; } }
   .offline { background: #4a1f1d; color: #f6c6c4; text-align: center; padding: 8px; font-size: 14px; display: none; }
 </style>
 </head>
@@ -215,7 +217,13 @@
   const fmtDate = t => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
   const fmtTime = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const fmtNum = n => (n ?? 0).toLocaleString('de-DE');
-  const fmtDur = ms => { const m = Math.floor(ms / 60000), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
+  // Dauer lesbar: „12 min“, „3 h 5 min“, „1 Tag 4 h“, „10 Tage“
+  const fmtDur = ms => {
+    const m = Math.max(0, Math.floor(ms / 60000)), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    if (d >= 7) return `${d} Tage`;
+    if (d) return `${d} ${d === 1 ? 'Tag' : 'Tage'}${h % 24 ? ` ${h % 24} h` : ''}`;
+    return h ? `${h} h ${m % 60} min` : `${m} min`;
+  };
   let toastTimer;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
   $('#reserveList').innerHTML = RESERVES.map(r => `<option value="${esc(r)}">`).join('');
@@ -487,7 +495,7 @@
           <button id="btnBulk">+ Mehrere Kills nachtragen</button>
         </div>
         <div class="hint">🔄 Aufgebrochene Abschüsse werden automatisch erkannt. Die Buttons sind für Kills, die du <b>nicht</b> aufbrichst.</div>
-        <div class="stats">
+        <div class="stats grid8">
           <div class="stat"><div class="v">${fmtNum(s.total)}</div><div class="k">Kills gesamt</div></div>
           <div class="stat"><div class="v" style="color:var(--ok)">${fmtNum(s.auto)}</div><div class="k">🔄 automatisch erkannt</div></div>
           <div class="stat"><div class="v" style="color:var(--diamond)">${fmtNum(s.diamonds)}</div><div class="k">💎 Diamanten</div></div>
@@ -571,7 +579,7 @@
   $('#btnCompact').onclick = () => { forceFull = false; applyLayout(); };
   function openFull() { forceFull = true; applyLayout(); }
   applyLayout();
-  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} min` : `vor ${Math.floor(m / 60)} h ${m % 60} min`; };
+  const ago = t => { const ms = Date.now() - t; return ms < 60000 ? 'gerade eben' : 'vor ' + fmtDur(ms).replace(/Tage\b/, 'Tagen'); };
   function renderCompact() {
     const act = active(), g = selGrind(), st = S.status;
     const live = `<span class="dot ${st.watching && !st.lastError ? 'on' : ''}" title="${st.watching ? 'Spielstand verbunden' : 'Spielstand nicht gefunden'}"></span>`;
