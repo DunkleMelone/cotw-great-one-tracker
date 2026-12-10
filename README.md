@@ -42,7 +42,7 @@ Kill-Tracker für Great-One-Grinds. Er liest den Spielstand mit und zählt jeden
 - **Kill-Zähler in der Kopfleiste:** Die Leiste bleibt beim Scrollen sichtbar.
 - **Kompaktansicht für den zweiten Monitor:** Sie erscheint automatisch, wenn das Fenster schmaler als 620 px ist. Sie zeigt einen großen Zähler, die Kill-Buttons, den letzten Kill und die Trinkzeit.
 - **Overlay im Spiel:** ein kleines Fenster über dem Spiel.
-  - **Inhalt:** Kills gesamt, Kills dieser Session (seit dem Start des Trackers), Diamanten und Rares des ausgewählten Grinds.
+  - **Inhalt:** 🎯 Kills gesamt, ⏱️ Kills dieser Session (seit dem Start des Trackers), 💎 Diamanten und ✨ Rares des ausgewählten Grinds, jeweils als Symbol neben der Zahl. Darunter stehen die Kills seit dem letzten Great One und die Dauer der Session.
   - **Einstellungen:** Position (8 Bildschirmpositionen), Größe, Deckkraft und Randabstand.
   - **Bedienung:** Mausklicks gehen hindurch. Auf Wunsch erscheint es nur, wenn das Spiel im Vordergrund ist.
   - **Wichtig:** Im Spiel muss der Anzeigemodus *Randloses Fenster* eingestellt sein. Über exklusivem Vollbild kann Windows kein Fenster anzeigen.

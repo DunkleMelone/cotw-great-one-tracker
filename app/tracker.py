@@ -24,7 +24,7 @@ if sys.stdout is None or sys.stderr is None:   # exe ohne Konsole: Ausgaben in e
     sys.stdout = sys.stderr = open(DATA_DIR / "tracker.log", "a", encoding="utf-8", buffering=1)
 IDLE_EXIT_SECONDS = int(os.environ.get("COTW_TRACKER_IDLE", 240))  # exe: beenden, wenn so lange kein Fenster mehr nachgefragt hat
 last_client = [0.0]
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 GITHUB_REPO = "DunkleMelone/cotw-great-one-tracker"
 UPDATE_API = os.environ.get("COTW_TRACKER_UPDATE_API") or f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 DATA_FILE = DATA_DIR / "tracker_data.json"

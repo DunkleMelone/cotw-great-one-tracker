@@ -70,15 +70,19 @@ class Overlay:
         box.pack()
         self.w = {}
         self.w["title"] = tk.Label(box, bg=BG, fg=GOLD, font=f(10, True), anchor="w")
-        self.w["title"].grid(row=0, column=0, columnspan=4, sticky="w")
-        cells = [("total", "Kills gesamt", TEXT), ("session", "Session", OK), ("dia", "◆ Diamanten", DIA), ("rare", "✦ Rares", RARE)]
-        for i, (key, label, col) in enumerate(cells):
-            v = tk.Label(box, bg=BG, fg=col, font=f(20, True))
-            v.grid(row=1, column=i, padx=(0 if i == 0 else round(14 * scale), 0), sticky="w")
-            tk.Label(box, text=label, bg=BG, fg=MUTED, font=f(8)).grid(row=2, column=i, padx=(0 if i == 0 else round(14 * scale), 0), sticky="w")
+        self.w["title"].grid(row=0, column=0, sticky="w")
+        # Werte: Symbol direkt neben der Zahl (farbige Emoji wie in der App)
+        row = tk.Frame(box, bg=BG)
+        row.grid(row=1, column=0, sticky="w", pady=(round(2 * scale), 0))
+        sym = ("Segoe UI Emoji", max(7, round(13 * scale)))
+        cells = [("total", "🎯", TEXT), ("session", "⏱️", OK), ("dia", "💎", DIA), ("rare", "✨", RARE)]
+        for i, (key, icon, col) in enumerate(cells):
+            tk.Label(row, text=icon, bg=BG, fg=col, font=sym).pack(side="left", padx=(0 if i == 0 else round(16 * scale), round(4 * scale)))
+            v = tk.Label(row, bg=BG, fg=col, font=f(18, True))
+            v.pack(side="left")
             self.w[key] = v
         self.w["sub"] = tk.Label(box, bg=BG, fg=MUTED, font=f(8), anchor="w")
-        self.w["sub"].grid(row=3, column=0, columnspan=4, sticky="w", pady=(round(3 * scale), 0))
+        self.w["sub"].grid(row=2, column=0, sticky="w", pady=(round(2 * scale), 0))
 
     def _place(self, pos, margin):
         self.root.update_idletasks()
@@ -111,7 +115,7 @@ class Overlay:
             self.w["dia"].config(text=fmt(d["dia"]) + (f" +{d['diaS']}" if d["diaS"] else ""))
             self.w["rare"].config(text=fmt(d["rare"]) + (f" +{d['rareS']}" if d["rareS"] else ""))
             self.w["sub"].config(text=d["sub"])
-            key = (scale, pos, margin, d["title"], d["total"], d["dia"], d["rare"], d["sub"], d["diaS"], d["rareS"])
+            key = (scale, pos, margin, d["title"], d["total"], d["session"], d["dia"], d["rare"], d["sub"], d["diaS"], d["rareS"])
             if key != self.layout_key:
                 self._place(pos, margin)
                 self.layout_key = key
