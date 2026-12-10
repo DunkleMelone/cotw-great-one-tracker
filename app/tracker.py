@@ -24,7 +24,7 @@ if sys.stdout is None or sys.stderr is None:   # exe ohne Konsole: Ausgaben in e
     sys.stdout = sys.stderr = open(DATA_DIR / "tracker.log", "a", encoding="utf-8", buffering=1)
 IDLE_EXIT_SECONDS = int(os.environ.get("COTW_TRACKER_IDLE", 240))  # exe: beenden, wenn so lange kein Fenster mehr nachgefragt hat
 last_client = [0.0]
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 GITHUB_REPO = "DunkleMelone/cotw-great-one-tracker"
 UPDATE_API = os.environ.get("COTW_TRACKER_UPDATE_API") or f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 DATA_FILE = DATA_DIR / "tracker_data.json"
@@ -888,8 +888,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         # Schutz gegen Anfragen fremder Webseiten: eigener Header erzwingt CORS-Preflight
-        if self.path != "/api/action" or self.headers.get("X-Tracker") != "1":
+        if self.path not in ("/api/action", "/api/notify") or self.headers.get("X-Tracker") != "1":
             return self._send(403, '{"error":"forbidden"}')
+        if self.path == "/api/notify":
+            # Windows-Benachrichtigung für das App-Fenster (dort gibt es keine Browser-Benachrichtigungen)
+            try:
+                n = int(self.headers.get("Content-Length", 0))
+                p = json.loads(self.rfile.read(n) or b"{}")
+                import window
+                window.toast(str(p.get("title", ""))[:200], str(p.get("body", ""))[:500])
+                return self._send(200, '{"ok":true}')
+            except Exception as ex:
+                return self._send(400, json.dumps({"ok": False, "error": str(ex)}))
         try:
             n = int(self.headers.get("Content-Length", 0))
             payload = json.loads(self.rfile.read(n) or b"{}")
@@ -987,7 +997,7 @@ move /Y "{new}" "{target}" >nul 2>nul && goto start
 set /a n+=1
 if %n% lss 30 (ping -n 2 127.0.0.1 >nul & goto move)
 :start
-start "" "{target}" --no-window
+start "" "{target}"
 del "%~f0"
 """, encoding="oem" if sys.platform == "win32" else "utf-8")
         flags = 0x08000000 | 0x00000200   # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
@@ -1033,13 +1043,27 @@ def open_app_window(url):
     webbrowser.open(url)
 
 
+class Server(ThreadingHTTPServer):
+    # Port exklusiv belegen: Unter Windows erlaubt SO_REUSEADDR sonst einen zweiten Tracker auf demselben Port
+    allow_reuse_address = False
+    daemon_threads = True
+
+    def server_bind(self):
+        import socket
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def main():
     url = f"http://127.0.0.1:{PORT}"
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        server = Server(("127.0.0.1", PORT), Handler)
     except OSError:
-        print("Tracker läuft bereits – öffne Fenster.")
-        open_app_window(url)
+        print("Tracker läuft bereits – hole Fenster nach vorne.")
+        import window
+        if not window.focus_existing():
+            open_app_window(url)
         return
     threading.Thread(target=watcher, daemon=True).start()
     threading.Thread(target=probe_spawn_maps, daemon=True).start()
@@ -1051,8 +1075,32 @@ def main():
     print("  Daten:", DATA_FILE)
     print("  Dieses Fenster offen lassen. Beenden mit Strg+C." if not FROZEN else "  Beendet sich, wenn das Tracker-Fenster geschlossen ist.")
     print("=" * 56)
+    import window
+    if "--no-window" not in sys.argv and "--browser" not in sys.argv and window.available():
+        # Eigenes App-Fenster: Dienst im Hintergrund-Thread, Fenster im Hauptthread; Fenster zu = App beendet
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+        def save_geometry(geom):
+            with store.lock:
+                store.db.setdefault("settings", {})["window"] = [int(v) for v in geom]
+                store.save()
+        try:
+            window.run(url + "/?app=1", (store.db.get("settings") or {}).get("window"), save_geometry)
+        except Exception as ex:
+            print("App-Fenster fehlgeschlagen, öffne Browser:", ex)
+            open_app_window(url)
+            server_only(server, serving=True)
+        print(time.strftime("%Y-%m-%d %H:%M:%S"), "Fenster geschlossen, Tracker beendet sich.")
+        sys.stdout.flush()
+        os._exit(0)   # beendet auch Overlay und Hintergrund-Threads
     if "--no-window" not in sys.argv:
         open_app_window(url)
+    server_only(server)
+
+
+def server_only(server, serving=False):
+    """Ohne App-Fenster (Browser oder --no-window): Dienst laufen lassen, bis kein Fenster mehr abfragt.
+    serving: Der Dienst läuft schon in einem Thread, hier nur noch warten."""
     if FROZEN and "--keep-running" not in sys.argv:
         # Ohne Konsole gibt es kein Strg+C: Dienst beenden, sobald kein Fenster mehr abfragt
         def idle_guard():
@@ -1066,9 +1114,15 @@ def main():
                     return
         threading.Thread(target=idle_guard, daemon=True).start()
     try:
-        server.serve_forever()
+        if serving:
+            while server.socket.fileno() != -1 and not getattr(server, "_BaseServer__shutdown_request", False):
+                time.sleep(1)
+        else:
+            server.serve_forever()
     except KeyboardInterrupt:
         pass
+    sys.stdout.flush()
+    os._exit(0)
 
 
 if __name__ == "__main__":

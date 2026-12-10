@@ -78,12 +78,14 @@ def main():
     py = VENV / "Scripts" / "python.exe"
     if not py.is_file():
         subprocess.check_call([sys.executable, "-m", "venv", str(VENV)])
-        subprocess.check_call([str(py), "-m", "pip", "install", "-q", "pyinstaller"])
+    if subprocess.call([str(py), "-c", "import PyInstaller, webview"], stderr=subprocess.DEVNULL):
+        # pywebview: eigenes App-Fenster (WebView2)
+        subprocess.check_call([str(py), "-m", "pip", "install", "-q", "pyinstaller", "pywebview"])
     data = [f"{APP / f}{';'}." for f in ("ui.html", "species.json", "furs.json", "reserves.json", "spawnmaps.json")]
     cmd = [str(py), "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--windowed",
            "--name", NAME, "--icon", str(ico),
            "--distpath", str(ROOT), "--workpath", str(BUILD / "work"), "--specpath", str(BUILD),
-           "--paths", str(APP), "--hidden-import", "mapimg", "--hidden-import", "overlay"]
+           "--paths", str(APP), "--hidden-import", "mapimg", "--hidden-import", "overlay", "--hidden-import", "window"]
     for d in data:
         cmd += ["--add-data", d]
     cmd.append(str(APP / "tracker.py"))

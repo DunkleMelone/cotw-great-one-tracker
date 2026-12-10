@@ -330,10 +330,13 @@
       });
     } catch { /* kein Audio */ }
   }
+  // Im eigenen App-Fenster (?app=1) schickt der Tracker die Windows-Benachrichtigung selbst
+  const IN_APP = new URLSearchParams(location.search).has('app');
   function notify(title, body) {
     if ((S.db.settings || {}).sound !== false) playSound();
     try {
-      if ('Notification' in window && Notification.permission === 'granted') {
+      if (IN_APP) fetch('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Tracker': '1' }, body: JSON.stringify({ title, body }) });
+      else if ('Notification' in window && Notification.permission === 'granted') {
         const n = new Notification(title, { body, requireInteraction: true, tag: 'cotw-go-' + Date.now() });
         n.onclick = () => { window.focus(); n.close(); };
       }
@@ -1173,10 +1176,10 @@
         <label class="check"><input type="checkbox" id="nSpawn" ${set.notifySpawn !== false ? 'checked' : ''}> Benachrichtigen, wenn ein <b>Great One gespawnt</b> ist</label>
         <label class="check"><input type="checkbox" id="nKill" ${set.notifyKill !== false ? 'checked' : ''}> Benachrichtigen, wenn ein Great One <b>erlegt</b> wurde</label>
         <label class="check"><input type="checkbox" id="nSound" ${set.sound !== false ? 'checked' : ''}> Ton abspielen</label>
-        <p class="muted" style="font-size:13px">Windows-Benachrichtigung: <b id="nPerm">${'Notification' in window ? ({ granted: '✅ erlaubt', denied: '⛔ blockiert (in den Browser-Einstellungen freigeben)', default: '❔ noch nicht erlaubt' })[Notification.permission] : 'nicht verfügbar'}</b></p>
+        <p class="muted" style="font-size:13px">Windows-Benachrichtigung: <b id="nPerm">${IN_APP ? '✅ aktiv' : 'Notification' in window ? ({ granted: '✅ erlaubt', denied: '⛔ blockiert (in den Browser-Einstellungen freigeben)', default: '❔ noch nicht erlaubt' })[Notification.permission] : 'nicht verfügbar'}</b></p>
         <div class="toolbar" style="justify-content:flex-start">
           <button class="primary" id="nSave">Speichern</button>
-          <button id="nAsk">Benachrichtigungen erlauben</button>
+          ${IN_APP ? '' : '<button id="nAsk">Benachrichtigungen erlauben</button>'}
           <button id="nTest">Test</button>
         </div>
         <p class="hint" style="text-align:left">Das Spiel speichert die Tierpopulation nicht ständig, sondern z. B. beim Verlassen des Reservats, beim Schnellreisen oder beim Beenden. Ein Spawn wird gemeldet, sobald das Spiel ihn gespeichert hat.</p>
@@ -1225,7 +1228,7 @@
     document.querySelectorAll('[data-rm]').forEach(x => x.onclick = () => act('remove_custom_species', { key: x.dataset.rm }));
     document.querySelectorAll('[data-fur]').forEach(x => x.onclick = () => labelFurModal(x.dataset.fur));
     $('#nSave').onclick = () => { act('settings', { settings: { notifySpawn: $('#nSpawn').checked, notifyKill: $('#nKill').checked, sound: $('#nSound').checked } }); toast('Gespeichert'); };
-    $('#nAsk').onclick = async () => {
+    if ($('#nAsk')) $('#nAsk').onclick = async () => {
       if (!('Notification' in window)) return toast('Benachrichtigungen werden nicht unterstützt');
       await Notification.requestPermission(); render(true);
     };

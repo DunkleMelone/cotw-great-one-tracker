@@ -4,17 +4,17 @@ Kill-Tracker für Great-One-Grinds. Er liest den Spielstand mit und zählt jeden
 
 ## Start
 
-`Great One Tracker.exe` doppelklicken. Die App öffnet sich als eigenes Fenster (Edge, Chrome oder Brave im App-Modus), ohne Konsolenfenster.
+`Great One Tracker.exe` doppelklicken. Die App öffnet sich in einem eigenen Fenster, ohne Browser und ohne Konsolenfenster. Sie nutzt dafür WebView2, das in Windows 10 und 11 enthalten ist. Größe und Position des Fensters merkt sie sich.
 
-- Ein zweiter Doppelklick, während der Tracker läuft, öffnet nur das Fenster wieder.
-- Wird das Fenster geschlossen, beendet sich der Tracker nach ein paar Minuten von selbst. Minimieren ist in Ordnung.
+- Ein zweiter Doppelklick, während der Tracker läuft, holt das offene Fenster nach vorne.
+- Fenster schließen beendet den Tracker komplett, auch das Overlay. Minimieren ist in Ordnung.
 - Daten liegen im Ordner `daten` neben der exe, das Log in `daten/tracker.log`.
 
 **Updates:** Der Tracker prüft beim Start und alle 6 Stunden, ob es auf GitHub ein neues Release gibt. Wenn ja, erscheint oben der Button **⬆ Update**. Ein Klick zeigt die Neuerungen. „Jetzt aktualisieren“ lädt die neue exe, prüft ihre Prüfsumme, tauscht sie aus und startet den Tracker neu. Die Daten bleiben erhalten. In den Einstellungen unter „Updates“ steht die installierte Version, dort kann man auch von Hand prüfen.
 
-**Ohne exe:** Mit Python 3 geht auch `python app/tracker.py`. Zusatzpakete braucht es nicht.
+**Ohne exe:** Mit Python 3 geht auch `python app/tracker.py`. Für das eigene Fenster braucht es `pip install pywebview`. Ohne das Paket öffnet sich die Oberfläche im Browser (`--browser` erzwingt das).
 
-**exe selbst bauen:** `python tools/build_exe.py`. Das Skript installiert PyInstaller in eine eigene Umgebung (`.build-venv`) und legt die exe in den Projektordner.
+**exe selbst bauen:** `python tools/build_exe.py`. Das Skript installiert PyInstaller und pywebview in eine eigene Umgebung (`.build-venv`) und legt die exe in den Projektordner.
 
 ## Funktionen
 
@@ -73,6 +73,7 @@ Kartenbild und Lebensräume liest der Tracker beim ersten Aufruf aus der lokalen
 |---|---|
 | `app/tracker.py` | Lokaler HTTP-Server (nur `127.0.0.1:8765`) und Spielstand-Watcher. Parser für das Avalanche-Data-Format (ADF) und Jenkins-lookup3-Hashing für Art-, Fell- und Dateinamen. |
 | `app/mapimg.py` | Liest Reservatskarten (BC3-Texturen) und Spawn-Maps aus den Spielarchiven. |
+| `app/window.py` | App-Fenster (pywebview/WebView2) und Windows-Benachrichtigungen. |
 | `app/overlay.py` | Overlay-Fenster über dem Spiel (tkinter). |
 | `app/ui.html` | Oberfläche. |
 | `app/species.json` | Arten mit Diamant-Grenzen. Die Werte stammen aus dem Community-Tool [apc](https://github.com/cpypasta/apc). |
