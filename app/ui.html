@@ -417,6 +417,13 @@
     if (!un.length) { $('#unassignedBanner').innerHTML = ''; return; }
     const by = {};
     un.forEach(k => { (by[k.species] ||= []).push(k); });
+    if ((S.db.settings || {}).background) {
+      const top = Object.entries(by).sort((a, b) => b[1].length - a[1].length);
+      $('#unassignedBanner').innerHTML = `<div class="banner"><span class="grow">🎯 Im Hintergrund gezählt: <b>${fmtNum(un.length)}</b> Kills
+        <span class="muted">(${top.slice(0, 6).map(([sp, ks]) => `${esc(spName(sp))} ${fmtNum(ks.length)}`).join(' · ')}${top.length > 6 ? ' · …' : ''})</span>.
+        Ein neuer Grind übernimmt die Kills seiner Art aus seinem Reservat.</span></div>`;
+      return;
+    }
     $('#unassignedBanner').innerHTML = Object.entries(by).map(([sp, ks]) => `
       <div class="banner">
         <span class="grow">🎯 <b>${fmtNum(ks.length)}</b> erkannte Abschüsse <b>${esc(spName(sp))}</b> ohne aktiven Grind
@@ -693,7 +700,8 @@
       <label class="field">Tierart <select id="mSpecies">${speciesOptions(startSp)}</select></label>
       <label class="field">Reservat <select id="mResSel"></select></label>
       <label class="field" id="mResFree" style="display:none">Reservat (frei eingeben) <input id="mReserve" list="reserveList" placeholder="z. B. Layton Lake District"></label>
-      ${edit ? '' : `<label class="field">Schon vorhandene Kills (optional) <input id="mStart" type="number" min="0" placeholder="0"></label>`}
+      ${edit ? '' : `<label class="check" id="mBgWrap" style="display:none"><input type="checkbox" id="mBg" checked> <span id="mBgTxt"></span></label>
+      <label class="field">Schon vorhandene Kills (optional) <input id="mStart" type="number" min="0" placeholder="0"></label>`}
       <div class="btns"><button id="mCancel">Abbrechen</button><button class="primary" id="mOk">${edit ? 'Speichern' : 'Grind starten'}</button></div>`, m => {
       const spSel = m.querySelector('#mSpecies'), resSel = m.querySelector('#mResSel');
       const fillReserves = keep => {
@@ -704,7 +712,19 @@
           + `<option value="free" ${list.length ? '' : 'selected'}>Anderes Reservat …</option>`;
         updFree();
       };
-      const updFree = () => { m.querySelector('#mResFree').style.display = resSel.value === 'free' ? '' : 'none'; };
+      const updFree = () => { m.querySelector('#mResFree').style.display = resSel.value === 'free' ? '' : 'none'; updBg(); };
+      // Im Hintergrund gezählte Kills dieser Art aus diesem Reservat (gleiche Regel wie im Tracker)
+      const bgKills = () => {
+        const idx = resSel.value === 'free' ? null : +resSel.value;
+        return (S.db.unassigned || []).filter(k => k.species === spSel.value && (idx == null || k.res == null || k.res === idx));
+      };
+      const updBg = () => {
+        const w = m.querySelector('#mBgWrap'); if (!w) return;
+        const ks = bgKills();
+        w.style.display = ks.length ? '' : 'none';
+        const d = ks.filter(k => k.d).length, r = ks.filter(k => k.r).length;
+        m.querySelector('#mBgTxt').innerHTML = `<b>${fmtNum(ks.length)}</b> im Hintergrund gezählte Kills übernehmen${d || r ? ` <span class="muted">(💎 ${d} · ✦ ${r})</span>` : ''}`;
+      };
       spSel.onchange = () => fillReserves();
       resSel.onchange = updFree;
       if (edit) {
@@ -720,7 +740,8 @@
         const reserve = free ? m.querySelector('#mReserve').value.trim() : reservesFor(species).find(r => r.idx === reserveIdx)?.name || '';
         closeModal();
         if (edit) await act('edit_grind', { id: g.id, species, reserve, reserveIdx });
-        else await act('new_grind', { species, reserve, reserveIdx, startKills: +(m.querySelector('#mStart').value || 0) });
+        else await act('new_grind', { species, reserve, reserveIdx, startKills: +(m.querySelector('#mStart').value || 0),
+          takeBackground: m.querySelector('#mBgWrap').style.display !== 'none' && m.querySelector('#mBg').checked });
       };
     });
   }
@@ -1155,6 +1176,8 @@
         <label class="field">Eigener Ordner (leer = automatisch suchen)
           <input id="sDir" value="${esc(set.saveDir || '')}" placeholder="…\\Avalanche Studios\\COTW\\Saves\\<SteamID>"></label>
         <label class="check"><input type="checkbox" id="sAuto" ${set.autoStart ? 'checked' : ''}> Für neue Arten automatisch einen Grind anlegen</label>
+        <label class="check"><input type="checkbox" id="sBg" ${set.background ? 'checked' : ''}> Alle Kills im Hintergrund mitzählen (jede Art, jedes Reservat). Ein neuer Grind übernimmt sie dann.</label>
+        <p class="muted" style="font-size:13px;margin-top:-4px">Kills einer Art aus einem anderen Reservat als dem des laufenden Grinds landen dann ebenfalls im Hintergrund statt im Grind.</p>
         <button class="primary" id="sSave">Speichern</button>
       </div>
       <div class="card"><h2>Backup</h2>
@@ -1223,7 +1246,7 @@
       </div>
       <div class="card"><h2>Gefahrenzone</h2><button class="danger" id="btnReset">Alle Daten löschen</button></div>
     </div>`;
-    $('#sSave').onclick = () => { act('settings', { settings: { saveDir: $('#sDir').value.trim(), autoStart: $('#sAuto').checked } }); toast('Gespeichert'); };
+    $('#sSave').onclick = () => { act('settings', { settings: { saveDir: $('#sDir').value.trim(), autoStart: $('#sAuto').checked, background: $('#sBg').checked } }); toast('Gespeichert'); };
     $('#btnAddSp').onclick = () => { const v = $('#newSp').value.trim(); if (v) act('add_custom_species', { name: v }); };
     document.querySelectorAll('[data-rm]').forEach(x => x.onclick = () => act('remove_custom_species', { key: x.dataset.rm }));
     document.querySelectorAll('[data-fur]').forEach(x => x.onclick = () => labelFurModal(x.dataset.fur));

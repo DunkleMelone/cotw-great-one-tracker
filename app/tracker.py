@@ -213,7 +213,7 @@ def blank_db():
     return {"version": 2, "grinds": [], "unassigned": [], "customSpecies": {}, "selected": None,
             "labels": {"species": {}, "fur": {}, "reserve": {}},
             "seen": [], "events": [], "speciesOverrides": {}, "knownGOs": [],
-            "settings": {"saveDir": "", "autoStart": False, "notifySpawn": True, "notifyKill": True, "sound": True,
+            "settings": {"saveDir": "", "autoStart": False, "background": False, "notifySpawn": True, "notifyKill": True, "sound": True,
                          "overlay": False, "overlayPos": "tr", "overlayScale": 1.0, "overlayOpacity": 0.9,
                          "overlayMargin": 24, "overlayOnlyGame": True}}
 
@@ -558,10 +558,14 @@ def process_harvests(entries, first_run):
         kill = {"t": e["Timestamp"] * 1000, "g": "?", "d": diamond, "r": bool(fur.get("rare")), "go": great_one,
                 "fur": fur.get("name", ""),
                 "s": score, "n": "", "auto": True, "medal": MEDALS.get(medal, "none"),
-                "sp": e["SpeciesName"], "var": e["VariationName"], "reg": e["RegionName"]}
-        grind = pick_grind(key)
+                "sp": e["SpeciesName"], "var": e["VariationName"], "reg": e["RegionName"],
+                "res": status["reserveIdx"]}
+        background = db["settings"].get("background")
+        grind = pick_grind(key, status["reserveIdx"] if background else None)
         if grind is None and db["settings"].get("autoStart"):
-            grind = new_grind(key, RESERVES.get(status["reserveIdx"], ""))
+            grind = new_grind(key, RESERVES.get(status["reserveIdx"], ""), reserve_idx=status["reserveIdx"])
+            if background:
+                take_background(grind)
         if grind is not None:
             grind["kills"].append(kill)
             if great_one:
@@ -573,14 +577,22 @@ def process_harvests(entries, first_run):
         else:
             kill["species"] = key
             db["unassigned"].append(kill)
-            db["unassigned"] = db["unassigned"][-300:]
-            add_event("unassigned", f"{species_name(key)} erlegt – kein aktiver Grind", None)
+            if background:
+                # Hintergrundzählung: alles behalten, wird beim Anlegen eines Grinds übernommen
+                db["unassigned"] = db["unassigned"][-200000:]
+            else:
+                db["unassigned"] = db["unassigned"][-300:]
+                add_event("unassigned", f"{species_name(key)} erlegt – kein aktiver Grind", None)
     store.save()
 
 
-def pick_grind(key):
+def pick_grind(key, reserve_idx=None):
+    """Aktiver Grind für die Art. Mit reserve_idx (Hintergrundzählung) nur Grinds in diesem Reservat
+    oder ohne bekanntes Reservat – Kills aus anderen Reservaten zählen dann im Hintergrund."""
     db = store.db
     act = [g for g in db["grinds"] if not g.get("end") and g["species"] == key]
+    if reserve_idx is not None:
+        act = [g for g in act if g.get("reserveIdx") is None or g.get("reserveIdx") == reserve_idx]
     if not act:
         return None
     for g in act:
@@ -674,13 +686,38 @@ def new_grind(species, reserve, start_kills=0, reserve_idx=None):
     return g
 
 
+def background_match(g, k):
+    """Gehört ein im Hintergrund gezählter Kill zu diesem Grind? Gleiche Art und gleiches Reservat
+    (Kills ohne bekanntes Reservat und Grinds ohne Reservatsnummer passen immer)."""
+    return k.get("species") == g["species"] and (
+        g.get("reserveIdx") is None or k.get("res") is None or k.get("res") == g.get("reserveIdx"))
+
+
+def take_background(g):
+    db = store.db
+    moved = [k for k in db["unassigned"] if background_match(g, k)]
+    db["unassigned"] = [k for k in db["unassigned"] if not background_match(g, k)]
+    add_kills(g, moved)
+
+
+def add_kills(g, kills):
+    for k in kills:
+        k.pop("species", None)
+    g["kills"].extend(kills)
+    g["kills"].sort(key=lambda k: k["t"])
+    if kills:   # Grind beginnt mit dem ersten übernommenen Kill
+        g["start"] = min([g["start"]] + [k["t"] for k in kills if k.get("t")])
+
+
 def do_action(p):
     db = store.db
     a = p.get("action")
     g = find_grind(p.get("id")) if p.get("id") else None
     now = int(time.time() * 1000)
     if a == "new_grind":
-        new_grind(p["species"], p.get("reserve", ""), p.get("startKills", 0), p.get("reserveIdx"))
+        g = new_grind(p["species"], p.get("reserve", ""), p.get("startKills", 0), p.get("reserveIdx"))
+        if p.get("takeBackground"):
+            take_background(g)
     elif a == "edit_grind" and g:
         g["species"], g["reserve"] = p["species"], p.get("reserve", "")
         g["reserveIdx"] = p.get("reserveIdx") if p.get("reserveIdx") is not None else \
@@ -757,16 +794,13 @@ def do_action(p):
         moved = [k for k in db["unassigned"] if k.get("species") == sp]
         db["unassigned"] = [k for k in db["unassigned"] if k.get("species") != sp]
         tgt = find_grind(p.get("target")) if p.get("target") else new_grind(sp, RESERVES.get(status["reserveIdx"], ""))
-        for k in moved:
-            k.pop("species", None)
-        tgt["kills"].extend(moved)
-        tgt["kills"].sort(key=lambda k: k["t"])
+        add_kills(tgt, moved)
         db["selected"] = tgt["id"]
     elif a == "clear_unassigned":
         db["unassigned"] = []
     elif a == "settings":
         db["settings"].update({k: v for k, v in p.get("settings", {}).items()
-                               if k in ("saveDir", "autoStart", "notifySpawn", "notifyKill", "sound",
+                               if k in ("saveDir", "autoStart", "background", "notifySpawn", "notifyKill", "sound",
                                         "mapColors", "mapOpacity", "overlay", "overlayPos", "overlayScale",
                                         "overlayOpacity", "overlayMargin", "overlayOnlyGame")})
         if any(k.startswith("overlay") for k in p.get("settings", {})):
