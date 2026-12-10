@@ -81,16 +81,18 @@ def main():
     if subprocess.call([str(py), "-c", "import PyInstaller, webview"], stderr=subprocess.DEVNULL):
         # pywebview: eigenes App-Fenster (WebView2)
         subprocess.check_call([str(py), "-m", "pip", "install", "-q", "pyinstaller", "pywebview"])
+    # Zielordner: Projektordner, oder „--dist <ordner>“ (z. B. wenn die exe gerade läuft und gesperrt ist)
+    dist = Path(sys.argv[sys.argv.index("--dist") + 1]).resolve() if "--dist" in sys.argv else ROOT
     data = [f"{APP / f}{';'}." for f in ("ui.html", "species.json", "furs.json", "reserves.json", "spawnmaps.json")]
     cmd = [str(py), "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--windowed",
            "--name", NAME, "--icon", str(ico),
-           "--distpath", str(ROOT), "--workpath", str(BUILD / "work"), "--specpath", str(BUILD),
+           "--distpath", str(dist), "--workpath", str(BUILD / "work"), "--specpath", str(BUILD),
            "--paths", str(APP), "--hidden-import", "mapimg", "--hidden-import", "overlay", "--hidden-import", "window"]
     for d in data:
         cmd += ["--add-data", d]
     cmd.append(str(APP / "tracker.py"))
     subprocess.check_call(cmd)
-    print(f"\nFertig: {ROOT / (NAME + '.exe')}")
+    print(f"\nFertig: {dist / (NAME + '.exe')}")
 
 
 if __name__ == "__main__":
